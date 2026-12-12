@@ -51,7 +51,8 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | `00 80` | Sidelight brightness | | unverified |
 | `04 20`, `byte[8]=08` | Real-time per-key lighting | 512 B, below | **NOVA75 ✓** |
 | `04 F5` | Key colour readback (KB → host) | | unverified |
-| `04 05` / `10` / `12` / `14` / `16` / `22` | Read back device info / remaps / lighting / macros / settings / per-key colours | | from firmware, unverified |
+| `04 05`, `byte[8]=count` | Read device info (VID, PID, version) | ACK, then data | **NOVA75 ✓** |
+| `04 10` / `12` / `14` / `16` / `22` | Read back remaps / lighting / macros / settings / per-key colours | | from firmware, unverified |
 | `04 38`, `04 AB` | Undocumented (bulk-upload mode? / internal state switch) | | **do not send** |
 | `05 10` | Lighting over the 2.4 GHz dongle (single packet) | | unverified |
 | `7F 03` | LCD upload header over the 2.4 GHz dongle | | unverified |
