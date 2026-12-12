@@ -122,8 +122,23 @@ On-screen firmware strings include `LOADING`, `USB Cable!`, `Success!`, `Fail!!!
   `ioreg -r -c IOHIDInterface -a -l`.
 
 ## Open questions
-- What interface 3's input report and interface 1's vendor report `0x05` carry.
 - The ISP entry sequence and whether SonixQMK supports the SN32F290.
+
+## Input channels observed (tools/listen.py)
+Listening on interface 1 (non-keystroke reports), interface 2 input and interface 3 input while
+turning and pressing the knob, Fn + knob press, switching screen views, Caps Lock and Fn + F1–F3:
+
+| Action | Report |
+|---|---|
+| Knob clockwise | if1 `03 E9 00` then `03 00 00` (Consumer Volume Up, one press/release per detent) |
+| Knob counter-clockwise | if1 `03 EA 00` then `03 00 00` (Volume Down) |
+| Knob press | if1 `03 E2 00` then `03 00 00` (Mute) |
+| Everything else | nothing on these channels |
+
+- Interface 1 vendor report `0x05` (page `0xFFFF`) stayed silent.
+- Interface 3's 64-byte input (`0x86`) and interface 2's input carry no events. Interface 2 only returns LCD
+  page ACKs, and interface 3 seems unused, with replies coming via GET_REPORT instead.
+- Screen view, Fn-layer and mode changes are handled entirely inside the keyboard and aren't reported to the host.
 
 ## Reproducing the extraction
 ```bash
