@@ -5,3 +5,4 @@ dist/
 *.png
 *.gif
 *.bin
+!docs/descriptors/*.bin

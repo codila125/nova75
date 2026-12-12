@@ -1,0 +1,135 @@
+# AULA NOVA75: wired configuration protocol
+
+Most of this was reverse-engineered for the AULA F108 Pro by
+[parsiya/f108-pro](https://github.com/parsiya/f108-pro) (MIT), which shares the NOVA75's VID/PID
+(`0C45:800A`) and interface layout. Its [`ai-docs/`](https://github.com/parsiya/f108-pro/tree/main/ai-docs)
+folder has the full detail; this file is the working summary for the NOVA75.
+
+**Status column:** **NOVA75 ✓** = tested on a NOVA75. **F108 ✓** = verified on the F108 Pro only.
+**unverified** = only seen in the vendor software's decompiled code.
+
+## Transport
+
+All commands are 64-byte **feature reports on interface 3** (usage page `0xFF13`, no report ID).
+
+| | hidapi | raw USB control transfer |
+|---|---|---|
+| send | `send_feature_report(b"\x00" + payload64)` | `bmRequestType 0x21, bRequest 0x09 (SET_REPORT), wValue 0x0300, wIndex 3` |
+| read | `get_feature_report(0, 65)` (result byte 0 is the report ID) | `bmRequestType 0xA1, bRequest 0x01 (GET_REPORT), wValue 0x0300, wIndex 3` |
+
+- Wait **35 ms** after every send and every read (`cmd_delaytime` in the vendor config).
+- **Readback is mandatory** after commands marked "Readback: Yes". Without it the keyboard ignores
+  the rest of the sequence. The reply echoes the command and sets `byte[3] = 0x01` as ACK:
+  `04 18 00 00 …` → `04 18 00 01 …`. NOVA75 ✓
+- Many data packets end in a trailer `uint16 0x55AA` stored little-endian, so the bytes on the
+  wire are **`AA 55`**. With the bytes reversed, the keyboard still ACKs but silently drops the data.
+- There are **no state-query commands**. The keyboard is write-only: a tool has to remember what it set.
+
+## Transactions
+
+| Bytes | Meaning | Readback | Status |
+|---|---|---|---|
+| `04 18` | begin | Yes | NOVA75 ✓ |
+| `04 02` | apply / commit (reply bytes 4–5 may carry the current mode) | Yes | NOVA75 ✓ |
+| `04 F0` | finalize (sent last by some sequences) | No | F108 ✓ |
+
+General shape: `04 18` → *init command* → *data packets* → `04 02` → (`04 F0`).
+
+## Command reference
+
+| Init | Purpose | Data | Status |
+|---|---|---|---|
+| `04 72 <slot>`, page count in bytes 8–9 (u16 LE) | LCD image upload | 4096-byte pages on interface 2 | **NOVA75 ✓** |
+| `04 28`, `byte[8]=01` | LCD clock sync | 1 packet, below | F108 ✓ |
+| `04 13`, `byte[8]=01` | Lighting effect | 1 packet, below | F108 ✓ |
+| `04 23`, `byte[2]=09` RGB / `03` mono | Per-key RGB | 576 B RGB / 192 B mono, multi-packet | unverified |
+| `04 11`, `byte[8]=09` | Key remap, normal layer | 576 B (9 packets) | F108 ✓ |
+| `04 27`, `byte[8]=09` | Key remap, FN layer | 576 B (9 packets) | F108 ✓ |
+| `04 19` / `04 15` | Macros | see f108-pro `macro-protocol.md` | unverified |
+| `04 17` + `00 01` | FN lock, sleep time, key response time | trailer `AA 55` | unverified |
+| `00 80` | Sidelight brightness | | unverified |
+| `04 20` | Live custom-light preview | | unverified |
+| `04 F5` | Key colour readback (KB → host) | | unverified |
+| `05 10` | Lighting over the 2.4 GHz dongle (single packet) | | unverified |
+| `7F 03` | LCD upload header over the 2.4 GHz dongle | | unverified |
+
+Bluetooth: the vendor software doesn't support configuration over Bluetooth.
+
+## LCD image upload (NOVA75 ✓)
+
+1. `04 18` begin (readback)
+2. `04 72 <slot> 00 00 00 00 00 <pages lo> <pages hi>` (readback)
+3. For each page: write 4096 bytes as an **output report on interface 2** (interrupt OUT `0x03`),
+   then read the 64-byte ACK from interface 2 (300 ms timeout). The ACK looks like `01 5a 02 00 …`.
+4. `04 02` apply (readback)
+
+Buffer:
+```
+[0]       frame count
+[1..N]    per-frame delay = duration_centiseconds / 2 (min 1)
+[..255]   0xFF
+[256..]   frames: 240*135 pixels, RGB565 little-endian, 64,800 bytes each
+pad       0xFF up to a multiple of 4096
+```
+One frame is 16 pages. **Never** send pages as SET_REPORT control transfers: that crashes the
+firmware (recover by replugging). The firmware doesn't bounds-check the image size, and on the F108 Pro
+more than 141 frames overwrote the built-in menu graphics. The NOVA75's limit is unknown.
+
+## Clock sync (F108 ✓)
+
+Sequence: `04 18` → `04 28` (`byte[8]=01`) → data → `04 02`, readback on every step, no `04 F0`.
+
+```
+0   0x00
+1   profile (1)
+2   0x5A
+3   year - 2000
+4   month 1-12
+5   day 1-31
+6   hour 0-23
+7   minute
+8   second
+9   0x00
+10  day of week, 0 = Sunday
+62  0xAA
+63  0x55
+```
+
+## Lighting effect (F108 ✓)
+
+Sequence: `04 18` → `04 13` (`byte[8]=01`) → data (no readback) → `04 02` → `04 F0`.
+
+```
+0     mode (0 = off; IDs below)
+1-3   R, G, B
+8     colorful (0 = single colour, 1 = rainbow)
+9     brightness 0-5
+10    speed 0-5
+11    direction 0-1
+14-15 AA 55
+```
+
+F108 Pro mode IDs: 1 Static, 2 SingleOn, 3 SingleOff, 4 Glittering, 5 Falling, 6 Colourful, 7 Breath,
+8 Spectrum, 9 Outward, 10 Scrolling, 11 Rolling, 12 Rotating, 13 Explode, 14 Launch, 15 Ripples,
+16 Flowing, 17 Pulsating, 18 Tilt, 19 Shuttle. The NOVA75's list probably overlaps but hasn't been confirmed.
+
+## Key remap (F108 ✓)
+
+576-byte table of 4-byte slots, where the slot position is `key_index * 4`, ending in a trailer `AA 55`
+at `0x23E`. Slot formats:
+
+| Type | Bytes | Meaning |
+|---|---|---|
+| `00` | `00 00 00 00` | no remap |
+| `01` | `01 p1 p2 00` | special: `01 01` Num Lock, `01 02` Caps Lock, `01 04` Scroll Lock, `03 01` Calculator, `03 FF` Lock PC |
+| `02` | `02 <mods> <hid usage> 00` | key with modifiers (standard HID modifier bitmask) |
+
+`key_index` values come from the vendor layout file and are **model-specific**. The F108 Pro's table
+(f108-pro `key-map.md`) **won't** match the NOVA75's 75% layout. Extracting the NOVA75's layout from
+its official driver is the main blocker for remapping and per-key RGB.
+
+## Firmware
+
+The vendor app doesn't flash firmware itself. It launches a separate `FirmwareUpdateTool.exe` that
+hasn't been analysed. The device version it compares against is most likely `bcdDevice`
+(`0x0100` on this NOVA75).

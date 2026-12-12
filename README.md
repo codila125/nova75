@@ -40,6 +40,12 @@ If the image doesn't appear, switch the screen to its custom image/GIF mode with
 | Interface 2 | vendor `0xFF68`: LCD data, 4096-byte output, 64-byte input |
 | Interface 3 | vendor `0xFF13`: config, 64-byte feature reports |
 
+## Docs
+
+- [docs/DEVICE.md](docs/DEVICE.md): USB IDs, interfaces, endpoints, report layouts, screen specs, open questions
+- [docs/PROTOCOL.md](docs/PROTOCOL.md): command reference (LCD, clock, lighting, remap) with verification status
+- [docs/descriptors/](docs/descriptors/): raw and decoded HID report descriptors; regenerate with `tools/dump_descriptors.py`
+
 ## Protocol
 
 1. `04 18` begin: feature report on interface 3, then GET_REPORT readback (`byte[3] = 01` is ACK)
