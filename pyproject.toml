@@ -14,6 +14,7 @@ nova75-perkey = "nova75.perkey:main"
 nova75-remap = "nova75.remap:main"
 nova75-macro = "nova75.macro:main"
 nova75-settings = "nova75.settings:main"
+nova75-anim = "nova75.anim:main"
 
 [build-system]
 requires = ["hatchling"]

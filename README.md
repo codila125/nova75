@@ -10,7 +10,7 @@ Currently:
 - remap keys (normal and Fn layers)
 - store macros and bind them to keys
 - set sleep time, key response (debounce) and key blocking
-- stream real-time per-key lighting (~12 fps) from the Mac (`nova75.live`)
+- stream real-time per-key lighting (~12 fps) from the Mac, with animated presets
 
 ## Install
 
@@ -101,6 +101,12 @@ The firmware does not bounds-check uploads. On the F108 Pro, uploads over 141 fr
 The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/parsiya/f108-pro) (MIT) for the AULA F108 Pro, which shares the NOVA75's USB ID and interface layout. Verified working on a NOVA75 over USB.
 
 ## Roadmap
+
+```bash
+# animated presets, streamed live (no flash writes); Ctrl-C restores the built-in effect
+.venv/bin/nova75-anim ocean                  # wave, aurora, fire, matrix, breathe, twinkle, ocean, showcase
+.venv/bin/nova75-anim breathe -c ff3366 -s 0.5 -b 0.6
+```
 
 ```bash
 # function settings: all values are sent every time
