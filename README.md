@@ -7,6 +7,7 @@ Currently:
 - sync the screen's clock to your computer's time
 - set the backlight effect, colour, brightness and speed
 - set per-key colours
+- remap keys (normal and Fn layers)
 
 ## Install
 
@@ -44,6 +45,12 @@ Plug the keyboard in **by cable**, then:
 
 # per-key: dim blue everywhere, WASD red, Esc green (names: nova75-perkey --list)
 .venv/bin/nova75-perkey --all 000030 w=ff0000 a=ff0000 s=ff0000 d=ff0000 esc=00ff00
+
+# remap: each call replaces the whole layer; unlisted keys go back to default
+.venv/bin/nova75-remap capslock=lctrl end=cmd+c f1=mute
+.venv/bin/nova75-remap --fn up=volup down=voldown     # Fn layer
+.venv/bin/nova75-remap --reset                         # back to stock (add --fn for the Fn layer)
+.venv/bin/nova75-remap --list                          # key names, modifiers, media actions
 ```
 
 Effects: off, static, singleon, singleoff, glittering, fluttering, colourful, breath, spectrum, outward,
@@ -87,4 +94,4 @@ The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/par
 
 ## Roadmap
 
-Next: key remapping (format known from the F108 Pro; NOVA75 key layout already extracted). These likely work on the NOVA75 too.
+Next: macros, function settings (sleep time, key response), and live lighting/screen from the Mac. These likely work on the NOVA75 too.

@@ -10,34 +10,12 @@ Table: 144 four-byte slots at light_index * 4: [light_index, R, G, B]; last 2 by
 light_index values come from layout.json (extracted from the official driver).
 """
 import argparse
-import json
-import re
-from pathlib import Path
 
 from .device import CONFIG_PAGE, apply, begin, feature, open_iface
+from .layout import KEYS as ALL_KEYS
 
 TABLE = 0x240
-LAYOUT = json.loads((Path(__file__).parent / "layout.json").read_text(encoding="utf-8"))["keys"]
-
-_SPECIAL = {
-    "~`": "grave", "_-": "minus", "+=": "equal", "{[": "lbracket", "}}": "rbracket", "|\\": "backslash",
-    ":;": "semicolon", "\"'": "quote", ",<": "comma", ".>": "dot", "/?": "slash",
-    "shift_l": "lshift", "shift_r": "rshift", "ctrl_l": "lctrl", "ctrl_r": "rctrl",
-    "win_l": "lwin", "alt_l": "lalt", "↑": "up", "↓": "down", "←": "left", "→": "right",
-    "del": "delete", "page up": "pageup", "page down": "pagedown",
-}
-
-
-def key_name(raw):
-    n = raw.lower()
-    if n in _SPECIAL:
-        return _SPECIAL[n]
-    if re.fullmatch(r"[^a-z0-9]\d", n):  # "!1" -> "1" (but not "f1")
-        return n[1]
-    return n.replace(" ", "")
-
-
-KEYS = {key_name(k["name"]): k["light_index"] for k in LAYOUT}
+KEYS = {name: k["light_index"] for name, k in ALL_KEYS.items()}
 
 
 def parse_color(s):

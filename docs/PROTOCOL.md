@@ -43,7 +43,7 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | `04 28`, `byte[8]=01` | LCD clock sync | 1 packet, below | **NOVA75 ✓** |
 | `04 13`, `byte[8]=01` | Lighting effect | 1 packet, below | **NOVA75 ✓** |
 | `04 23`, `byte[8]=09` RGB | Per-key RGB | 576 B in 9 packets, below | **NOVA75 ✓** |
-| `04 11`, `byte[8]=09` | Key remap, normal layer | 576 B (9 packets) | F108 ✓ |
+| `04 11`, `byte[8]=09` | Key remap, normal layer | 576 B (9 packets) | **NOVA75 ✓** |
 | `04 27`, `byte[8]=09` | Key remap, FN layer | 576 B (9 packets) | F108 ✓ |
 | `04 19` / `04 15` | Macros | see f108-pro `macro-protocol.md` | unverified |
 | `04 17` + `00 01` | FN lock, sleep time, key response time | trailer `AA 55` | unverified |
@@ -130,16 +130,25 @@ last two bytes `AA 55`. Unlisted keys are off. Verified on the NOVA75 with all 8
 [KEYMAP.md](KEYMAP.md): WASD red, Esc green, the rest dim blue, all on the right keys.
 (The f108-pro Go code writes this trailer as `55 AA`; `AA 55` works on the NOVA75.)
 
-## Key remap (F108 ✓)
+## Key remap (NOVA75 ✓ normal layer; Fn layer F108 ✓)
+
+Sequence: `04 18` → `04 11` (normal) or `04 27` (Fn), `byte[8]=09` → 576-byte table as 9 × 64-byte
+feature reports (readback only after the last) → `04 02` → `04 F0` (readback).
 
 576-byte table of 4-byte slots, where the slot position is `key_index * 4`, ending in a trailer `AA 55`
-at `0x23E`. Slot formats:
+at `0x23E`. **Each send replaces the whole layer**: slots left at zero revert to default, so an all-zero
+table is a reset. Verified on the NOVA75 by mapping End (`key_index` 120) to `x` (`02 00 1B 00`) and resetting.
+Slot formats:
 
 | Type | Bytes | Meaning |
 |---|---|---|
 | `00` | `00 00 00 00` | no remap |
 | `01` | `01 p1 p2 00` | special: `01 01` Num Lock, `01 02` Caps Lock, `01 04` Scroll Lock, `03 01` Calculator, `03 FF` Lock PC |
-| `02` | `02 <mods> <hid usage> 00` | key with modifiers (standard HID modifier bitmask) |
+| `02` | `02 <mods> <hid usage> 00` | key with modifiers (bitmask: `01` LCtrl, `02` LShift, `04` LAlt, `08` LWin/Cmd, `10`/`20`/`40`/`80` right-hand). A bare modifier is `02 <bit> 00 00` |
+| `03` | `03 <usage> 00 00` | consumer key: `CD` play/pause, `B7` stop, `B6` prev, `B5` next, `E9` vol+, `EA` vol−, `E2` mute |
+| `05` | `05 02 <v> 00` | profile switch (unverified) |
+| `06` | `06 <macro#> <loops> <p>` | run macro (unverified) |
+| `07` | `07 p1 p2 p3` | mouse function (unverified) |
 
 `key_index` values are **model-specific**. The NOVA75's 80 keys are listed in [KEYMAP.md](KEYMAP.md)
 (extracted from its official driver). Per-key RGB uses `light_index`, which equals `key_index` on this board.
