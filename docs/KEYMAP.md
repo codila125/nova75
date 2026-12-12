@@ -1,6 +1,6 @@
 # AULA NOVA75 key layout
 
-From the official driver (`AULA NOVA75 EN Driver-1.0.0.4.exe`, `layouts/rgb-keyboard.xml`). Machine-readable copy: [`nova75/layout.json`](../nova75/layout.json).
+From the official driver (`AULA NOVA75 EN Driver-1.0.0.4.exe`, `layouts/rgb-keyboard.xml`). Machine-readable copy: [`crates/nova75/data/layout.json`](../crates/nova75/data/layout.json).
 
 - `key_index`: slot in the 576-byte remap table (offset = `key_index * 4`)
 - `light_index`: slot in the per-key RGB data. Identical to `key_index` on this board

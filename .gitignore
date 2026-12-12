@@ -1,7 +1,8 @@
+/target/
+# Python investigation tools in tools/
 .venv/
 __pycache__/
-*.egg-info/
-dist/
+# User images
 *.png
 *.gif
 *.bin

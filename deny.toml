@@ -1,0 +1,24 @@
+# cargo-deny: licences, security advisories, duplicate/banned crates, and sources.
+# Run with `cargo deny check` (install: `cargo install --locked cargo-deny`).
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+# Every licence currently in the dependency tree; anything new must be reviewed first.
+allow = ["MIT", "Apache-2.0", "Zlib", "BSD-3-Clause", "Unicode-3.0"]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
