@@ -1,0 +1,42 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command or code
+      placeholder: nova75 light ripples -c 00aaff
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Full output, including any error message.
+      render: text
+  - type: input
+    id: keyboard
+    attributes:
+      label: Keyboard and firmware
+      description: Model, connection (cable), and firmware version if known.
+      placeholder: AULA NOVA75, wired, firmware 1.00
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: macOS 15.2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: nova75 version
+      description: Output of `nova75 --version`.

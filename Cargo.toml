@@ -6,6 +6,7 @@ members = ["crates/nova75", "crates/nova75-cli"]
 version = "0.3.0"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/codila125/nova75"
 description = "Open-source control for the AULA NOVA75 keyboard (USB 0C45:800A)"
 keywords = ["keyboard", "hid", "aula", "rgb", "sonix"]
 categories = ["hardware-support", "command-line-utilities"]

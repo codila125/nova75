@@ -7,3 +7,4 @@ __pycache__/
 *.gif
 *.bin
 !docs/descriptors/*.bin
+.pytest_cache/

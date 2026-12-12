@@ -1,0 +1,15 @@
+name: Feature request or protocol finding
+description: Suggest a feature, or share something you found about the keyboard's protocol
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Protocol details
+      description: For protocol findings, include packet dumps, how you captured them, and which keyboard and firmware.
