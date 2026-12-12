@@ -122,6 +122,7 @@ On-screen firmware strings include `LOADING`, `USB Cable!`, `Success!`, `Fail!!!
   `ioreg -r -c IOHIDInterface -a -l`.
 
 ## Open questions
+- Firmware internals (RTC, fuel gauge, LCD controller, read-back commands): see [FIRMWARE.md](FIRMWARE.md).
 - The ISP entry sequence and whether SonixQMK supports the SN32F290.
 
 ## Input channels observed (tools/listen.py)

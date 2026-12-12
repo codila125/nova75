@@ -123,6 +123,7 @@ a passive listener); they need `pip install hidapi`.
 - [docs/DEVICE.md](docs/DEVICE.md): USB IDs, interfaces, endpoints, report layouts, screen specs, open questions
 - [docs/KEYMAP.md](docs/KEYMAP.md): all 80 keys with `key_index` / `light_index` / HID codes (also [`layout.json`](crates/nova75/data/layout.json))
 - [docs/PROTOCOL.md](docs/PROTOCOL.md): command reference with verification status
+- [docs/FIRMWARE.md](docs/FIRMWARE.md): static analysis of the stock firmware (hardware, read-back commands, clock screen)
 - [docs/descriptors/](docs/descriptors/): raw and decoded HID report descriptors; regenerate with `tools/dump_descriptors.py`
 
 ## Safety

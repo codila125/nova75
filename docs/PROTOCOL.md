@@ -23,7 +23,8 @@ All commands are 64-byte **feature reports on interface 3** (usage page `0xFF13`
   `04 18 00 00 …` → `04 18 00 01 …`. NOVA75 ✓
 - Many data packets end in a trailer `uint16 0x55AA` stored little-endian, so the bytes on the
   wire are **`AA 55`**. With the bytes reversed, the keyboard still ACKs but silently drops the data.
-- There are **no state-query commands**. The keyboard is write-only: a tool has to remember what it set.
+- The vendor driver never reads settings back, but the firmware has read-back commands (`04 05`, `04 10`,
+  `04 12`, `04 14`, `04 16`, `04 22`), found by static analysis and not yet tested. See [FIRMWARE.md](FIRMWARE.md#configuration-commands).
 
 ## Transactions
 
@@ -50,6 +51,8 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | `00 80` | Sidelight brightness | | unverified |
 | `04 20`, `byte[8]=08` | Real-time per-key lighting | 512 B, below | **NOVA75 ✓** |
 | `04 F5` | Key colour readback (KB → host) | | unverified |
+| `04 05` / `10` / `12` / `14` / `16` / `22` | Read back device info / remaps / lighting / macros / settings / per-key colours | | from firmware, unverified |
+| `04 38`, `04 AB` | Undocumented (bulk-upload mode? / internal state switch) | | **do not send** |
 | `05 10` | Lighting over the 2.4 GHz dongle (single packet) | | unverified |
 | `7F 03` | LCD upload header over the 2.4 GHz dongle | | unverified |
 
