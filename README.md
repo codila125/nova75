@@ -10,6 +10,7 @@ Currently:
 - remap keys (normal and Fn layers)
 - store macros and bind them to keys
 - set sleep time, key response (debounce) and key blocking
+- stream real-time per-key lighting (~12 fps) from the Mac (`nova75.live`)
 
 ## Install
 

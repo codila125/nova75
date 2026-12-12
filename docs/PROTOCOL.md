@@ -48,7 +48,7 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | `04 19` / `04 15` | Macros | below | **NOVA75 ✓** |
 | `04 17` + `00 01` | Function settings (sleep, key response, key blocking, Fn switch) | below | **NOVA75 ✓** (accepted; typing normal) |
 | `00 80` | Sidelight brightness | | unverified |
-| `04 20` | Live custom-light preview | | unverified |
+| `04 20`, `byte[8]=08` | Real-time per-key lighting | 512 B, below | **NOVA75 ✓** |
 | `04 F5` | Key colour readback (KB → host) | | unverified |
 | `05 10` | Lighting over the 2.4 GHz dongle (single packet) | | unverified |
 | `7F 03` | LCD upload header over the 2.4 GHz dongle | | unverified |
@@ -152,6 +152,19 @@ Slot formats:
 
 `key_index` values are **model-specific**. The NOVA75's 80 keys are listed in [KEYMAP.md](KEYMAP.md)
 (extracted from its official driver). Per-key RGB uses `light_index`, which equals `key_index` on this board.
+
+## Real-time lighting (NOVA75 ✓)
+
+The driver's "Real-time Lighting" (`DeviceDriver.exe` 0x427f60). Unlike the other commands it uses a fast
+sender (0x44efa0): command packets get a readback, data packets are sent back to back about 5 ms apart with no readback.
+
+1. `04 20`, `byte[8]=08` (RGB; `03` = mono) with readback → `04 20 00 01`
+2. 512 bytes as 8 × 64-byte feature reports: entries `[light_index, R, G, B]` **packed in order** (not at
+   `light_index * 4`; byte 0 identifies the key). Unlisted keys are off. No trailer.
+3. `04 02` with readback
+
+No `04 18` and no `04 F0`. Nothing is written to flash, so frames can be streamed. Measured on macOS
+with hidapi: about 12 frames/s for all 80 keys. A rainbow wave demo displayed correctly.
 
 ## Macros (NOVA75 ✓)
 
