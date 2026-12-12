@@ -197,7 +197,7 @@ pub(crate) fn send<T: Transport>(
     dev.begin()?;
     dev.command(&header)?;
     let mut unacknowledged = 0;
-    for (page, sent) in buffer.chunks_exact(PAGE_SIZE).zip(1..) {
+    for (page, sent) in buffer.as_chunks::<PAGE_SIZE>().0.iter().zip(1..) {
         dev.transport_mut().write_lcd(page)?;
         if !dev.transport_mut().read_lcd_ack(ACK_TIMEOUT)? {
             unacknowledged += 1;

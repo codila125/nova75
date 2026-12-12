@@ -86,16 +86,15 @@ impl<T: Transport> Device<T> {
 
     /// Send `data` as consecutive 64-byte packets, reading the reply after the last one only.
     pub(crate) fn send_chunks(&mut self, data: &[u8], readback_last: bool, gap: Duration) -> Result<()> {
-        debug_assert_eq!(data.len() % 64, 0, "chunked data must be a multiple of 64 bytes");
-        let mut chunks = data.chunks_exact(64).peekable();
-        while let Some(chunk) = chunks.next() {
-            let mut p = [0; 64];
-            p.copy_from_slice(chunk);
+        let (chunks, rest) = data.as_chunks::<64>();
+        debug_assert!(rest.is_empty(), "chunked data must be a multiple of 64 bytes");
+        let mut chunks = chunks.iter().peekable();
+        while let Some(p) = chunks.next() {
             if readback_last && chunks.peek().is_none() {
-                self.exchange(&p, gap)?;
+                self.exchange(p, gap)?;
                 pause(gap);
             } else {
-                self.send(&p, gap)?;
+                self.send(p, gap)?;
             }
         }
         Ok(())

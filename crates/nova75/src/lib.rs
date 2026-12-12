@@ -55,6 +55,8 @@ pub use api::Nova75;
 pub use color::{Level, Rgb};
 pub use device::Device;
 pub use error::{Error, Result};
+/// The date/time crate used in the public API ([`Nova75::sync_clock`], [`state`]).
+pub use jiff;
 pub use layout::{Key, KeyRef};
 pub use lcd::{Fit, Frames};
 pub use light::{Direction, Effect, EffectConfig};

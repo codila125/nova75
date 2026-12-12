@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use chrono::{Local, NaiveDateTime, Timelike};
+use jiff::ZonedDateTime;
+use jiff::civil::DateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::{EffectConfig, Level, Result, Rgb, Settings};
@@ -18,12 +19,12 @@ pub struct Stamped<T> {
     /// The applied value.
     pub value: T,
     /// Local time it was applied.
-    pub updated_at: NaiveDateTime,
+    pub updated_at: DateTime,
 }
 
 impl<T> Stamped<T> {
     /// Pair a value with the time it was applied.
-    pub const fn new(value: T, updated_at: NaiveDateTime) -> Self {
+    pub const fn new(value: T, updated_at: DateTime) -> Self {
         Self { value, updated_at }
     }
 }
@@ -130,8 +131,9 @@ impl State {
     ///
     /// # Errors
     /// The file couldn't be written.
-    pub fn update(&mut self, f: impl FnOnce(&mut Snapshot, NaiveDateTime)) -> Result<()> {
-        let now = Local::now().naive_local().with_nanosecond(0).unwrap_or_else(|| Local::now().naive_local());
+    pub fn update(&mut self, f: impl FnOnce(&mut Snapshot, DateTime)) -> Result<()> {
+        let now = ZonedDateTime::now().datetime();
+        let now = now.with().subsec_nanosecond(0).build().unwrap_or(now);
         f(&mut self.snapshot, now);
         self.save()
     }

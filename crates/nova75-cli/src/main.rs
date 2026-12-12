@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context, bail};
-use chrono::Local;
 use clap::Parser;
+use jiff::ZonedDateTime;
 use nova75::anim::{Preset, dim};
 use nova75::layout::{self, KeyRef};
 use nova75::{
@@ -81,7 +81,7 @@ fn image(a: &ImageArgs) -> anyhow::Result<()> {
 }
 
 fn clock(a: &ClockArgs) -> anyhow::Result<()> {
-    let now = Local::now().naive_local();
+    let now = ZonedDateTime::now().datetime();
     if a.dry_run {
         println!("{}", hex(&clock::packet(now)?));
         return Ok(());
@@ -91,7 +91,7 @@ fn clock(a: &ClockArgs) -> anyhow::Result<()> {
         println!("init  -> {}", hex(&reply.init[..11]));
         println!("data  -> {}", hex(&reply.data[..11]));
     }
-    println!("clock set to {}", now.format("%Y-%m-%d %H:%M:%S %a"));
+    println!("clock set to {}", now.strftime("%Y-%m-%d %H:%M:%S %a"));
     Ok(())
 }
 

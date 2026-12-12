@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use chrono::{Local, NaiveDateTime};
+use jiff::ZonedDateTime;
+use jiff::civil::DateTime;
 
 use crate::clock::{self, ClockReply};
 use crate::device::Device;
@@ -84,7 +85,7 @@ impl<T: Transport> Nova75<T> {
         brightness: Level,
     ) -> Result<()> {
         let mut table: BTreeMap<u8, Rgb> =
-            default.map(|c| keys().iter().map(|k| (k.light_index, c)).collect()).unwrap_or_default();
+            default.map_or_else(BTreeMap::new, |c| keys().iter().map(|k| (k.light_index, c)).collect());
         for (key, color) in colors {
             table.insert(key.resolve()?.light_index, color);
         }
@@ -151,7 +152,7 @@ impl<T: Transport> Nova75<T> {
     ///
     /// # Errors
     /// A year outside 2000–2255, USB errors or a missing ACK.
-    pub fn sync_clock(&mut self, time: NaiveDateTime) -> Result<ClockReply> {
+    pub fn sync_clock(&mut self, time: DateTime) -> Result<ClockReply> {
         clock::send(&mut self.device, time)
     }
 
@@ -160,7 +161,7 @@ impl<T: Transport> Nova75<T> {
     /// # Errors
     /// As for [`sync_clock`](Self::sync_clock).
     pub fn sync_clock_now(&mut self) -> Result<ClockReply> {
-        self.sync_clock(Local::now().naive_local())
+        self.sync_clock(ZonedDateTime::now().datetime())
     }
 
     /// Upload frames to the screen. `progress(sent, total)` is called after each page.

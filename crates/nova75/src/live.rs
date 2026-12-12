@@ -29,8 +29,8 @@ pub fn encode(frame: &Frame) -> Result<[u8; FRAME_LEN]> {
         return Err(Error::invalid(format!("at most {} keys per frame", FRAME_LEN / 4)));
     }
     let mut buf = [0; FRAME_LEN];
-    for (slot, (&idx, c)) in buf.chunks_exact_mut(4).zip(frame) {
-        slot.copy_from_slice(&[idx, c.r, c.g, c.b]);
+    for (slot, (&idx, c)) in buf.as_chunks_mut::<4>().0.iter_mut().zip(frame) {
+        *slot = [idx, c.r, c.g, c.b];
     }
     Ok(buf)
 }

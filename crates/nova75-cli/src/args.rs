@@ -169,8 +169,7 @@ impl FromArgMatches for MacroArgs {
     fn from_arg_matches(m: &ArgMatches) -> Result<Self, clap::Error> {
         let macros = m
             .get_occurrences::<Step>("macro")
-            .map(|groups| groups.map(|steps| steps.cloned().collect()).collect())
-            .unwrap_or_default();
+            .map_or_else(Vec::new, |groups| groups.map(|steps| steps.cloned().collect()).collect());
         Ok(Self { macros, clear: m.get_flag("clear"), dry_run: m.get_flag("dry_run") })
     }
 
