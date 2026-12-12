@@ -40,7 +40,7 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | Init | Purpose | Data | Status |
 |---|---|---|---|
 | `04 72 <slot>`, page count in bytes 8–9 (u16 LE) | LCD image upload | 4096-byte pages on interface 2 | **NOVA75 ✓** |
-| `04 28`, `byte[8]=01` | LCD clock sync | 1 packet, below | F108 ✓ |
+| `04 28`, `byte[8]=01` | LCD clock sync | 1 packet, below | **NOVA75 ✓** |
 | `04 13`, `byte[8]=01` | Lighting effect | 1 packet, below | F108 ✓ |
 | `04 23`, `byte[2]=09` RGB / `03` mono | Per-key RGB | 576 B RGB / 192 B mono, multi-packet | unverified |
 | `04 11`, `byte[8]=09` | Key remap, normal layer | 576 B (9 packets) | F108 ✓ |
@@ -76,9 +76,10 @@ firmware (recover by replugging). The firmware doesn't bounds-check the image si
 more than 141 frames overwrote the built-in menu graphics. **The NOVA75's limit is 107 frames**
 (`gif_maxframes` in its driver config), i.e. at most 256 + 107 × 64,800 bytes = 1,693 pages.
 
-## Clock sync (F108 ✓)
+## Clock sync (NOVA75 ✓)
 
 Sequence: `04 18` → `04 28` (`byte[8]=01`) → data → `04 02`, readback on every step, no `04 F0`.
+The readback after the data packet echoes the packet rather than ACKing it (`00 01 5a <yy> <mm> …`).
 
 ```
 0   0x00

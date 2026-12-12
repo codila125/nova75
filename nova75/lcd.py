@@ -21,26 +21,15 @@ built-in menu graphics. Frames are capped at MAX_FRAMES (the vendor limit) for t
 import argparse
 import math
 import sys
-import time
 
-import hid
 from PIL import Image, ImageOps, ImageSequence
 
-VID, PID = 0x0C45, 0x800A
+from .device import CONFIG_PAGE, LCD_PAGE, apply, begin, feature, open_iface
+
 W, H = 240, 135
 PAGE = 4096
 HDR = 256
 MAX_FRAMES = 107  # gif_maxframes from the official NOVA75 driver; firmware does not enforce it.
-DELAY = 0.035
-
-
-def open_iface(usage_page):
-    for d in hid.enumerate(VID, PID):
-        if d["usage_page"] == usage_page:
-            dev = hid.device()
-            dev.open_path(d["path"])
-            return dev
-    sys.exit(f"interface {hex(usage_page)} not found; is the keyboard plugged in by cable?")
 
 
 def load_frames(path, fit):
@@ -75,22 +64,9 @@ def build_buffer(frames, delays):
     return bytes(data), pages
 
 
-def feature(cfg, payload, readback=True):
-    rep = bytearray(64)
-    rep[: len(payload)] = payload
-    cfg.send_feature_report(b"\x00" + bytes(rep))
-    time.sleep(DELAY)
-    if readback:
-        r = bytes(cfg.get_feature_report(0, 65))
-        time.sleep(DELAY)
-        if len(r) < 5 or r[4] != 0x01:  # r[0] is the report ID
-            sys.exit(f"no ACK for {bytes(payload[:2]).hex(' ')}: {r[:8].hex(' ')}")
-        return r
-
-
 def upload(buf, pages, slot):
-    cfg, lcd = open_iface(0xFF13), open_iface(0xFF68)
-    feature(cfg, [0x04, 0x18])
+    cfg, lcd = open_iface(CONFIG_PAGE), open_iface(LCD_PAGE)
+    begin(cfg)
     hdr = bytearray(64)
     hdr[0:3] = bytes([0x04, 0x72, slot])
     hdr[8], hdr[9] = pages & 0xFF, pages >> 8
@@ -102,7 +78,7 @@ def upload(buf, pages, slot):
             print(f"\nwarning: no ack for page {i + 1}", file=sys.stderr)
         print(f"\rpage {i + 1}/{pages}", end="", flush=True)
     print()
-    feature(cfg, [0x04, 0x02])
+    apply(cfg)
 
 
 def main():
@@ -116,7 +92,7 @@ def main():
     a = ap.parse_args()
 
     if a.probe:
-        print(bytes(open_iface(0xFF13).get_feature_report(0, 65)).hex(" "))
+        print(bytes(open_iface(CONFIG_PAGE).get_feature_report(0, 65)).hex(" "))
         return
     if not a.image:
         ap.error("image is required")

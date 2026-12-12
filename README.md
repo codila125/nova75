@@ -2,7 +2,9 @@
 
 Open-source tools for the **AULA NOVA75** keyboard on macOS (and anything else hidapi supports), without the vendor driver.
 
-Currently: upload a custom image or GIF to the keyboard's 240×135 screen.
+Currently:
+- upload a custom image or GIF to the keyboard's 240×135 screen
+- sync the screen's clock to your computer's time
 
 ## Install
 
@@ -26,6 +28,11 @@ Plug the keyboard in **by cable**, then:
 
 # GIFs work too (capped at 107 frames, see Safety)
 .venv/bin/nova75-lcd anim.gif
+```
+
+```bash
+# set the keyboard clock to local time
+.venv/bin/nova75-clock
 ```
 
 If the image doesn't appear, switch the screen to its custom image/GIF mode with the knob or the screen's menu.
@@ -66,4 +73,4 @@ The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/par
 
 ## Roadmap
 
-The F108 Pro project also documents lighting, per-key RGB, key remapping and clock sync over the same config interface. These likely work on the NOVA75 too.
+The F108 Pro project also documents lighting, per-key RGB and key remapping over the same config interface. These likely work on the NOVA75 too.
