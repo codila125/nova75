@@ -2,6 +2,7 @@
 //!
 //! Upload (replaces every macro): `04 19` → `04 15` (byte 8 = packet count) → N × 64-byte
 //! packets (readback after the last) → `04 02`. There is no `04 18` begin.
+//! Read back: `04 14` returns the whole 48-packet area; see [`parse_buffer`] and [`decompile`].
 //!
 //! Buffer: 100 header slots × 4 bytes (`u16` LE offset of the macro's block, `00 00`; `FF FF FF FF`
 //! = empty), then per macro a `u16` LE event count + 6 zero bytes, then 4-byte events
@@ -10,11 +11,12 @@
 //! **Every key event must be followed by a delay event** (at least 10 ms). The vendor driver always
 //! does this; without it the firmware holds the first key down forever.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::str::FromStr;
 
 use crate::device::Device;
-use crate::layout::hid_code;
+use crate::layout::{hid_code, hid_name};
 use crate::packet::{TRAILER, command, op};
 use crate::remap::Modifiers;
 use crate::transport::Transport;
@@ -26,6 +28,8 @@ pub const MAX_MACROS: u8 = 100;
 pub const MIN_DELAY_MS: u16 = 10;
 /// Firmware buffer limit: `(macros + events) * 8` may not exceed this.
 const SIZE_LIMIT: usize = 2700;
+/// Packets in the macro area returned by `04 14`.
+const AREA_PACKETS: u8 = 48;
 const HEADER_LEN: usize = MAX_MACROS as usize * 4;
 const LSHIFT_HID: u8 = 0xE1;
 
@@ -51,6 +55,30 @@ impl Event {
                 let [lo, hi] = ms.to_le_bytes();
                 [lo, hi, 0, 0x50]
             }
+        }
+    }
+
+    /// Decode the 4-byte wire encoding; the inverse of [`to_bytes`](Self::to_bytes).
+    ///
+    /// # Errors
+    /// An unknown event flag.
+    pub fn from_bytes(bytes: [u8; 4]) -> Result<Self> {
+        match bytes {
+            [_, _, code, 0xB0] => Ok(Self::KeyDown(code)),
+            [_, _, code, 0x30] => Ok(Self::KeyUp(code)),
+            [lo, hi, _, 0x50] => Ok(Self::Delay(u16::from_le_bytes([lo, hi]))),
+            _ => Err(Error::invalid(format!("unknown macro event {bytes:02x?}"))),
+        }
+    }
+}
+
+impl fmt::Display for Event {
+    /// `down:0x0b`, `up:0x0b`, `wait:10`.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::KeyDown(code) => write!(f, "down:{code:#04x}"),
+            Self::KeyUp(code) => write!(f, "up:{code:#04x}"),
+            Self::Delay(ms) => write!(f, "wait:{ms}"),
         }
     }
 }
@@ -144,6 +172,119 @@ pub fn buffer(macros: &[Vec<Event>]) -> Result<Vec<u8>> {
     buf.resize(buf.len() + padding, 0);
     buf.extend_from_slice(&TRAILER);
     Ok(buf)
+}
+
+/// Parse a macro area (as read back with `04 14`) into `{macro number: events}`. Empty slots are
+/// left out.
+///
+/// # Errors
+/// A header shorter than 400 bytes, a block outside the data, or an unknown event.
+pub fn parse_buffer(data: &[u8]) -> Result<BTreeMap<u8, Vec<Event>>> {
+    let header = data.get(..HEADER_LEN).ok_or_else(|| Error::invalid("macro area is too short"))?;
+    let (slots, _) = header.as_chunks::<4>();
+    let mut macros = BTreeMap::new();
+    for (index, slot) in (0..MAX_MACROS).zip(slots) {
+        if matches!(slot, [0xFF, 0xFF, 0xFF, 0xFF] | [0, 0, 0, 0]) {
+            continue;
+        }
+        let bad = || Error::invalid(format!("macro {index} points outside the macro area"));
+        let start = usize::from(u16::from_le_bytes([slot[0], slot[1]]));
+        let count = data.get(start..start + 2).map(|c| usize::from(u16::from_le_bytes([c[0], c[1]])));
+        let count = count.filter(|_| start >= HEADER_LEN).ok_or_else(bad)?;
+        let events = data.get(start + 8..start + 8 + count * 4).ok_or_else(bad)?;
+        let (events, _) = events.as_chunks::<4>();
+        macros.insert(index, events.iter().map(|&e| Event::from_bytes(e)).collect::<Result<_>>()?);
+    }
+    Ok(macros)
+}
+
+/// Turn events back into steps (`text:hi`, `key:cmd+c`, `delay:50`) when that reproduces them
+/// exactly, else `None`. Macros written by other tools may use timings steps can't express.
+///
+/// ```
+/// use nova75::macros::{compile, decompile};
+/// let steps = vec!["text:Hi!".parse()?, "key:cmd+v".parse()?, "delay:50".parse()?];
+/// let events = compile(&steps)?;
+/// let back = decompile(&events).unwrap();
+/// assert_eq!(back.iter().map(ToString::to_string).collect::<Vec<_>>(), ["text:Hi!", "key:cmd+v", "delay:50"]);
+/// # Ok::<(), nova75::Error>(())
+/// ```
+#[must_use]
+pub fn decompile(events: &[Event]) -> Option<Vec<Step>> {
+    let mut steps = Vec::new();
+    let mut text = String::new();
+    let mut rest = events;
+    while !rest.is_empty() {
+        let (chord, delay, tail) = next_chord(rest)?;
+        rest = tail;
+        if let Some(ch) = chord_char(&chord) {
+            text.push(ch);
+        } else {
+            flush_text(&mut text, &mut steps);
+            steps.push(Step::Key(chord_name(&chord)?));
+        }
+        if delay != MIN_DELAY_MS {
+            flush_text(&mut text, &mut steps);
+            steps.push(Step::Delay(delay));
+        }
+    }
+    flush_text(&mut text, &mut steps);
+    (compile(&steps).ok()? == events).then_some(steps)
+}
+
+/// One chord: keys pressed in order, then released in reverse, each event followed by a delay.
+/// Returns the codes, the delay after the last release, and the remaining events.
+fn next_chord(events: &[Event]) -> Option<(Vec<u8>, u16, &[Event])> {
+    let mut codes = Vec::new();
+    let mut i = 0;
+    while let Some(&Event::KeyDown(code)) = events.get(i) {
+        codes.push(code);
+        i += 2;
+    }
+    let mut delay = MIN_DELAY_MS;
+    for &code in codes.iter().rev() {
+        if events.get(i) != Some(&Event::KeyUp(code)) {
+            return None;
+        }
+        let Some(&Event::Delay(ms)) = events.get(i + 1) else { return None };
+        delay = ms;
+        i += 2;
+    }
+    (!codes.is_empty()).then(|| (codes, delay, &events[i..]))
+}
+
+/// The character a chord types, if it is a plain or Shift+key character.
+fn chord_char(codes: &[u8]) -> Option<char> {
+    let (code, shift) = match *codes {
+        [code] => (code, false),
+        [LSHIFT_HID, code] => (code, true),
+        _ => return None,
+    };
+    (0x20u8..0x7F).map(char::from).chain(['\n', '\t']).find(|&ch| char_code(ch) == Some((code, shift)))
+}
+
+/// A chord as `key:` syntax, e.g. `cmd+shift+4`.
+fn chord_name(codes: &[u8]) -> Option<String> {
+    let names = codes
+        .iter()
+        .map(|&code| match code {
+            0xE0..=0xE7 => {
+                Modifiers::from_bits(1 << (code - 0xE0))?.canonical_names().next().map(str::to_owned)
+            }
+            _ => hid_name(code).map(str::to_owned),
+        })
+        .collect::<Option<Vec<_>>>()?;
+    Some(names.join("+"))
+}
+
+fn flush_text(text: &mut String, steps: &mut Vec<Step>) {
+    if !text.is_empty() {
+        steps.push(Step::Text(std::mem::take(text)));
+    }
+}
+
+pub(crate) fn read<T: Transport>(dev: &mut Device<T>) -> Result<BTreeMap<u8, Vec<Event>>> {
+    parse_buffer(&dev.read(op::READ_MACRO, AREA_PACKETS)?)
 }
 
 pub(crate) fn send<T: Transport>(dev: &mut Device<T>, buffer: &[u8]) -> Result<u8> {
@@ -300,5 +441,51 @@ mod tests {
         assert!(buffer(&[compile(&steps(&["text:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"])).unwrap()]).is_err());
         assert!(compile(&steps(&["delay:10"])).is_err());
         assert!("bogus".parse::<Step>().is_err());
+    }
+
+    #[test]
+    fn buffer_round_trips() {
+        let macros = [
+            compile(&steps(&["text:hi"])).unwrap(),
+            vec![],
+            compile(&steps(&["key:cmd+c", "delay:50"])).unwrap(),
+        ];
+        let parsed = parse_buffer(&buffer(&macros).unwrap()).unwrap();
+        assert_eq!(parsed, BTreeMap::from([(0, macros[0].clone()), (2, macros[2].clone())]));
+    }
+
+    #[test]
+    fn cleared_area_read_from_keyboard_is_empty() {
+        // 400 header bytes of FF, zero padding, the trailer, then leftover FF and zeros.
+        let mut area = vec![0xFF; HEADER_LEN];
+        area.resize(446, 0);
+        area.extend_from_slice(&TRAILER);
+        area.resize(1024, 0xFF);
+        area.resize(48 * 64, 0);
+        assert!(parse_buffer(&area).unwrap().is_empty());
+    }
+
+    #[test]
+    fn bad_offsets_are_errors() {
+        let mut area = vec![0xFF; HEADER_LEN];
+        area[..4].copy_from_slice(&[0x10, 0, 0, 0]);
+        assert!(parse_buffer(&area).is_err());
+        area[..4].copy_from_slice(&[0x00, 0x10, 0, 0]);
+        assert!(parse_buffer(&area).is_err());
+    }
+
+    #[test]
+    fn decompile_round_trips_and_rejects_odd_timing() {
+        for list in [
+            vec!["text:Hello, World!\n"],
+            vec!["key:ctrl+alt+delete", "text:x"],
+            vec!["text:a", "delay:500", "text:b"],
+        ] {
+            let events = compile(&steps(&list)).unwrap();
+            assert_eq!(compile(&decompile(&events).unwrap()).unwrap(), events, "{list:?}");
+        }
+        let odd = [Event::KeyDown(0x04), Event::Delay(3), Event::KeyUp(0x04), Event::Delay(10)];
+        assert_eq!(decompile(&odd), None);
+        assert_eq!(decompile(&[Event::KeyUp(0x04), Event::Delay(10)]), None);
     }
 }

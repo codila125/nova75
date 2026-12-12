@@ -13,6 +13,7 @@ pub(crate) mod op {
     pub(crate) const READ_INFO: u8 = 0x05;
     pub(crate) const READ_REMAP: u8 = 0x10;
     pub(crate) const READ_LIGHT: u8 = 0x12;
+    pub(crate) const READ_MACRO: u8 = 0x14;
     pub(crate) const READ_SETTINGS: u8 = 0x16;
     pub(crate) const READ_PERKEY: u8 = 0x22;
     pub(crate) const REMAP: u8 = 0x11;

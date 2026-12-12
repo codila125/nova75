@@ -21,7 +21,7 @@ use crate::{EffectConfig, Error, Level, Result, Rgb, Settings, Step, light, macr
 ///
 /// Each `set_*` method sends the complete command sequence, then records what it applied in
 /// [`state`](Self::state). The `read_*` methods ask the keyboard what it has stored instead, which
-/// also catches changes made with its own Fn shortcuts. Macros and the Fn layer can only be written.
+/// also catches changes made with its own Fn shortcuts. Only the Fn layer and the screen can't be read.
 ///
 /// ```no_run
 /// use nova75::{Action, Effect, EffectConfig, Layer, Nova75, Rgb};
@@ -241,6 +241,15 @@ impl<T: Transport> Nova75<T> {
     /// USB errors, a missing ACK, or a slot that doesn't decode.
     pub fn read_remap(&mut self) -> Result<BTreeMap<u8, Action>> {
         remap::read(&mut self.device)
+    }
+
+    /// Read the stored macros, `{macro number: events}`. Use [`macros::decompile`] to turn the
+    /// events back into steps.
+    ///
+    /// # Errors
+    /// USB errors, a missing ACK, or a macro area that doesn't parse.
+    pub fn read_macros(&mut self) -> Result<BTreeMap<u8, Vec<macros::Event>>> {
+        macros::read(&mut self.device)
     }
 
     /// Show one live-lighting frame (not saved to flash; nothing is recorded).

@@ -253,11 +253,24 @@ fn read() -> anyhow::Result<()> {
             (key.map_or_else(|| format!("#{index}"), |k| k.name.clone()), action.to_string())
         })
         .collect();
+    // Each macro as steps (`text:hi`) when they reproduce it exactly, else as raw events.
+    let stored_macros: BTreeMap<u8, Vec<String>> = kb
+        .read_macros()?
+        .into_iter()
+        .map(|(index, events)| {
+            let shown = macros::decompile(&events).map_or_else(
+                || events.iter().map(ToString::to_string).collect(),
+                |steps| steps.iter().map(ToString::to_string).collect(),
+            );
+            (index, shown)
+        })
+        .collect();
     let stored = serde_json::json!({
         "device": kb.read_info()?.to_string(),
         "settings": kb.read_settings()?,
         "lighting": kb.read_lighting()?,
         "remap": remap,
+        "macros": stored_macros,
     });
     println!("{}", serde_json::to_string_pretty(&stored)?);
     Ok(())

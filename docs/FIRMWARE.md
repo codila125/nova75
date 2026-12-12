@@ -63,8 +63,8 @@ Observed data: `04 05` → `40 30 00 00 45 0C 0A 80 00 01 FF FF` (VID `0x0C45`, 
 and `04 17`.
 
 `04 10` returns the normal layer's 576-byte remap table and `04 22` the per-key colour table, both
-in the format they are written in. `04 14` returns the raw macro area (48 packets); the library
-doesn't decode it yet. There is no read for the Fn layer. The read path is a plain memory read (`0x397A` points the USB
+in the format they are written in. `04 14` returns the whole 48-packet macro area in the upload
+format; empty slots are `FF FF FF FF` and the rest of the area holds leftovers from earlier uploads. There is no read for the Fn layer. The read path is a plain memory read (`0x397A` points the USB
 transfer at the flash address), so it should be low-risk, but the exact host sequence (header, packet
 count, GET_REPORT pacing) still has to be tested.
 

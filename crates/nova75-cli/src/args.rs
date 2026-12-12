@@ -37,7 +37,7 @@ pub(crate) enum Command {
     Keys,
     /// Show what was last applied through this tool.
     State,
-    /// Read the settings stored on the keyboard: identity, function settings, lighting and remaps.
+    /// Read what the keyboard has stored: identity, settings, lighting, remaps and macros.
     Read,
     /// Check the connection by reading one raw config report.
     Probe,

@@ -76,7 +76,7 @@ impl Modifiers {
         MODIFIER_NAMES.iter().flat_map(|(_, names)| names.iter().copied())
     }
 
-    fn canonical_names(self) -> impl Iterator<Item = &'static str> {
+    pub(crate) fn canonical_names(self) -> impl Iterator<Item = &'static str> {
         MODIFIER_NAMES.iter().filter(move |(m, _)| self.contains(*m)).map(|(_, names)| names[0])
     }
 }

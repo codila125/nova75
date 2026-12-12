@@ -12,7 +12,7 @@
 //! | Screen clock | [`Nova75::sync_clock`] |
 //! | Screen image / GIF | [`Nova75::upload`] |
 //! | Live per-key frames | [`Nova75::live_frame`], [`anim`] |
-//! | Read back stored settings | [`Nova75::read_info`], [`Nova75::read_settings`], [`Nova75::read_lighting`], [`Nova75::read_key_colors`], [`Nova75::read_remap`] |
+//! | Read back stored settings | [`Nova75::read_info`], [`Nova75::read_settings`], [`Nova75::read_lighting`], [`Nova75::read_key_colors`], [`Nova75::read_remap`], [`Nova75::read_macros`] |
 //!
 //! ```no_run
 //! use nova75::{Effect, EffectConfig, Level, Nova75, Rgb};
@@ -30,7 +30,7 @@
 //! * [`Transport`] is the USB boundary; [`HidTransport`] is the real one (feature `hid`, on by
 //!   default). Supply your own to test or to add another backend.
 //! * [`Nova75`] records what it applied in a [`State`], and can read most settings back from the
-//!   keyboard (not macros or the Fn layer).
+//!   keyboard (not the Fn layer).
 //! * Nothing panics, prints or exits: errors are [`Error`] values.
 //!
 //! The wire protocol is documented in `docs/PROTOCOL.md`.

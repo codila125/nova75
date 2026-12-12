@@ -86,7 +86,7 @@ kb.sync_clock_now()?;
   `Error::NotConnected` means the cable isn't plugged in.
 - **State:** `Nova75` records what it applied in `~/.config/nova75/state.json` (override with
   `NOVA75_STATE`). The `read_*` methods ask the keyboard instead: identity, settings, lighting,
-  per-key colours and normal-layer remaps. Macros and the Fn layer can't be read.
+  per-key colours, normal-layer remaps and macros. Only the Fn layer can't be read.
 - **Testing and other backends:** `Transport` is the USB boundary. `HidTransport` is the real one
   (feature `hid`, on by default); implement the trait to use a fake or another backend.
 - **Bytes:** each module has pure builders (`EffectConfig::packet`, `remap::table`,

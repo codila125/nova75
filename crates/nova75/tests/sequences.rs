@@ -32,7 +32,7 @@ enum ReadReply {
     Refuse,
 }
 
-const READ_OPS: [u8; 5] = [0x05, 0x10, 0x12, 0x16, 0x22];
+const READ_OPS: [u8; 6] = [0x05, 0x10, 0x12, 0x14, 0x16, 0x22];
 
 impl Fake {
     fn new() -> Self {
@@ -253,4 +253,16 @@ fn a_refused_read_still_closes_the_transaction() {
     let err = keyboard(&mut fake).read_settings().unwrap_err();
     assert!(matches!(err, Error::NoAck { command: [0x04, 0x16], .. }), "{err}");
     assert_eq!(fake.heads(), ["0418", "0416", "0402"]);
+}
+
+#[test]
+fn read_macros_requests_the_whole_area() {
+    let mut fake = Fake::new();
+    let hi = nova75::macros::compile(&["text:hi".parse::<Step>().unwrap()]).unwrap();
+    let mut area = nova75::macros::buffer(std::slice::from_ref(&hi)).unwrap();
+    area.resize(48 * 64, 0xFF);
+    fake.data.extend(packets(&area));
+    assert_eq!(keyboard(&mut fake).read_macros().unwrap(), BTreeMap::from([(0, hi)]));
+    assert_eq!(fake.heads(), ["0418", "0414", "0402"]);
+    assert_eq!(fake.sent[1][8], 48);
 }
