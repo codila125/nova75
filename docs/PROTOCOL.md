@@ -41,7 +41,7 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 |---|---|---|---|
 | `04 72 <slot>`, page count in bytes 8–9 (u16 LE) | LCD image upload | 4096-byte pages on interface 2 | **NOVA75 ✓** |
 | `04 28`, `byte[8]=01` | LCD clock sync | 1 packet, below | **NOVA75 ✓** |
-| `04 13`, `byte[8]=01` | Lighting effect | 1 packet, below | F108 ✓ |
+| `04 13`, `byte[8]=01` | Lighting effect | 1 packet, below | **NOVA75 ✓** |
 | `04 23`, `byte[2]=09` RGB / `03` mono | Per-key RGB | 576 B RGB / 192 B mono, multi-packet | unverified |
 | `04 11`, `byte[8]=09` | Key remap, normal layer | 576 B (9 packets) | F108 ✓ |
 | `04 27`, `byte[8]=09` | Key remap, FN layer | 576 B (9 packets) | F108 ✓ |
@@ -97,7 +97,7 @@ The readback after the data packet echoes the packet rather than ACKing it (`00 
 63  0x55
 ```
 
-## Lighting effect (F108 ✓)
+## Lighting effect (NOVA75 ✓)
 
 Sequence: `04 18` → `04 13` (`byte[8]=01`) → data (no readback) → `04 02` → `04 F0`.
 
@@ -114,8 +114,8 @@ Sequence: `04 18` → `04 13` (`byte[8]=01`) → data (no readback) → `04 02` 
 Mode IDs: 0 Off, 1 Static, 2 SingleOn, 3 SingleOff, 4 Glittering, 5 Falling (NOVA75 driver calls it
 "Fluttering"), 6 Colourful, 7 Breath, 8 Spectrum, 9 Outward, 10 Scrolling, 11 Rolling, 12 Rotating,
 13 Explode, 14 Launch, 15 Ripples, 16 Flowing, 17 Pulsating, 18 Tilt, 19 Shuttle.
-The NOVA75 driver's language file has the same 19 names in the same order (strings 521–539, then 540
-"LED Off"), and its default is mode 11 (Rolling), as on the F108 Pro, so these IDs very likely carry over.
+Verified on the NOVA75: mode 1 (Static, white) and mode 15 (Ripples, `00aaff`) displayed correctly,
+so the IDs match the F108 Pro's (the NOVA75 driver also lists the same 19 names in the same order).
 On the NOVA75, `brightness_max` and `speed_max` are 6 (F108 Pro docs say 0–5).
 
 ## Key remap (F108 ✓)

@@ -5,6 +5,7 @@ Open-source tools for the **AULA NOVA75** keyboard on macOS (and anything else h
 Currently:
 - upload a custom image or GIF to the keyboard's 240×135 screen
 - sync the screen's clock to your computer's time
+- set the backlight effect, colour, brightness and speed
 
 ## Install
 
@@ -33,7 +34,16 @@ Plug the keyboard in **by cable**, then:
 ```bash
 # set the keyboard clock to local time
 .venv/bin/nova75-clock
+
+# backlight: static white, ripples in light blue, rainbow wave
+.venv/bin/nova75-light static -c ffffff
+.venv/bin/nova75-light ripples -c 00aaff -b 5 -s 3
+.venv/bin/nova75-light rolling --rainbow
+.venv/bin/nova75-light off
 ```
+
+Effects: off, static, singleon, singleoff, glittering, fluttering, colourful, breath, spectrum, outward,
+scrolling, rolling, rotating, explode, launch, ripples, flowing, pulsating, tilt, shuttle.
 
 If the image doesn't appear, switch the screen to its custom image/GIF mode with the knob or the screen's menu.
 
@@ -73,4 +83,4 @@ The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/par
 
 ## Roadmap
 
-The F108 Pro project also documents lighting, per-key RGB and key remapping over the same config interface. These likely work on the NOVA75 too.
+The F108 Pro project also documents per-key RGB and key remapping over the same config interface. These likely work on the NOVA75 too.
