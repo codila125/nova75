@@ -10,6 +10,7 @@ dependencies = ["hidapi>=0.14", "pillow>=10"]
 nova75-lcd = "nova75.lcd:main"
 nova75-clock = "nova75.clock:main"
 nova75-light = "nova75.light:main"
+nova75-perkey = "nova75.perkey:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -42,7 +42,7 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | `04 72 <slot>`, page count in bytes 8–9 (u16 LE) | LCD image upload | 4096-byte pages on interface 2 | **NOVA75 ✓** |
 | `04 28`, `byte[8]=01` | LCD clock sync | 1 packet, below | **NOVA75 ✓** |
 | `04 13`, `byte[8]=01` | Lighting effect | 1 packet, below | **NOVA75 ✓** |
-| `04 23`, `byte[2]=09` RGB / `03` mono | Per-key RGB | 576 B RGB / 192 B mono, multi-packet | unverified |
+| `04 23`, `byte[8]=09` RGB | Per-key RGB | 576 B in 9 packets, below | **NOVA75 ✓** |
 | `04 11`, `byte[8]=09` | Key remap, normal layer | 576 B (9 packets) | F108 ✓ |
 | `04 27`, `byte[8]=09` | Key remap, FN layer | 576 B (9 packets) | F108 ✓ |
 | `04 19` / `04 15` | Macros | see f108-pro `macro-protocol.md` | unverified |
@@ -117,6 +117,18 @@ Mode IDs: 0 Off, 1 Static, 2 SingleOn, 3 SingleOff, 4 Glittering, 5 Falling (NOV
 Verified on the NOVA75: mode 1 (Static, white) and mode 15 (Ripples, `00aaff`) displayed correctly,
 so the IDs match the F108 Pro's (the NOVA75 driver also lists the same 19 names in the same order).
 On the NOVA75, `brightness_max` and `speed_max` are 6 (F108 Pro docs say 0–5).
+
+## Per-key RGB (NOVA75 ✓)
+
+1. Switch to user-light mode with the lighting sequence (`04 18` → `04 13`/`byte[8]=01` → data → `04 02` → `04 F0`),
+   where the data packet is `byte[0]=0x80` (mode), `byte[9]=brightness`, `bytes[14-15]=AA 55`.
+2. `04 18` → `04 23` (`byte[8]=09`) → colour table as 9 × 64-byte feature reports (readback only after
+   the last) → `04 02` → `04 F0` (readback).
+
+Colour table: 576 bytes = 144 slots of `[light_index, R, G, B]` at offset `light_index * 4`; slot 0 unused;
+last two bytes `AA 55`. Unlisted keys are off. Verified on the NOVA75 with all 80 indices from
+[KEYMAP.md](KEYMAP.md): WASD red, Esc green, the rest dim blue, all on the right keys.
+(The f108-pro Go code writes this trailer as `55 AA`; `AA 55` works on the NOVA75.)
 
 ## Key remap (F108 ✓)
 

@@ -6,6 +6,7 @@ Currently:
 - upload a custom image or GIF to the keyboard's 240×135 screen
 - sync the screen's clock to your computer's time
 - set the backlight effect, colour, brightness and speed
+- set per-key colours
 
 ## Install
 
@@ -40,6 +41,9 @@ Plug the keyboard in **by cable**, then:
 .venv/bin/nova75-light ripples -c 00aaff -b 5 -s 3
 .venv/bin/nova75-light rolling --rainbow
 .venv/bin/nova75-light off
+
+# per-key: dim blue everywhere, WASD red, Esc green (names: nova75-perkey --list)
+.venv/bin/nova75-perkey --all 000030 w=ff0000 a=ff0000 s=ff0000 d=ff0000 esc=00ff00
 ```
 
 Effects: off, static, singleon, singleoff, glittering, fluttering, colourful, breath, spectrum, outward,
@@ -83,4 +87,4 @@ The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/par
 
 ## Roadmap
 
-The F108 Pro project also documents per-key RGB and key remapping over the same config interface. These likely work on the NOVA75 too.
+Next: key remapping (format known from the F108 Pro; NOVA75 key layout already extracted). These likely work on the NOVA75 too.
