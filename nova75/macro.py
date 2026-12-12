@@ -1,4 +1,4 @@
-"""Store macros on the AULA NOVA75 and bind them to keys.
+"""Stored macros (bind them to keys with a remap action "macro:N").
 
 Upload (replaces all macros): 04 19 (rb) -> 04 15, byte[8] = packet count (rb)
 -> N x 64-byte packets (rb after last) -> 04 02 (rb). No 04 18 begin.
@@ -16,7 +16,8 @@ Bind with a remap slot: 06 <macro index> <loops> 00.
 """
 import argparse
 
-from .device import CONFIG_PAGE, apply, feature, open_iface
+from .cli import entry
+from .device import command
 from .layout import KEYS
 from .remap import EXTRA_HID, MODS
 
@@ -99,6 +100,8 @@ def parse_steps(steps):
 
 def build_buffer(macros, trailer=b"\xaa\x55"):
     """macros: list of event lists (index = macro number)."""
+    if len(macros) > HEADER_SLOTS:
+        raise ValueError(f"at most {HEADER_SLOTS} macros")
     if (len(macros) + sum(map(len, macros))) * 8 > 2700:
         raise ValueError("macros too large (limit: (macros + events) * 8 <= 2700)")
     head = bytearray(b"\xff" * (HEADER_SLOTS * 4))
@@ -114,18 +117,17 @@ def build_buffer(macros, trailer=b"\xaa\x55"):
     return bytes(buf)
 
 
-def upload(macros):
-    buf = build_buffer(macros)
+def send(dev, buf):
+    """Upload a buffer from build_buffer(). Replaces every stored macro."""
     n = len(buf) // 64
-    cfg = open_iface(CONFIG_PAGE)
-    feature(cfg, [0x04, 0x19])
-    feature(cfg, bytes([0x04, 0x15, 0, 0, 0, 0, 0, 0, n]))
-    for i in range(n):
-        feature(cfg, buf[i * 64:(i + 1) * 64], readback=(i == n - 1), check_ack=False)
-    apply(cfg)
+    dev.feature(command(0x04, 0x19))
+    dev.feature(command(0x04, 0x15, byte8=n))
+    dev.send_chunks(buf)
+    dev.apply()
     return n
 
 
+@entry
 def main():
     ap = argparse.ArgumentParser(
         description="Upload macros to the NOVA75 (replaces all stored macros). Bind with: nova75-remap KEY=macro:N",
@@ -147,7 +149,9 @@ def main():
             if buf[i:i + 16] != b"\xff" * 16:
                 print(f"{i:04x}: {buf[i:i + 16].hex(' ')}")
         return
-    n = upload(macros)
+    from .api import Nova75
+    with Nova75() as kb:
+        n = kb.set_macros(a.macro)
     print(f"uploaded {len(macros)} macro(s) in {n} packets")
 
 

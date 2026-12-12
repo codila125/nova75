@@ -64,7 +64,65 @@ Plug the keyboard in **by cable**, then:
 Effects: off, static, singleon, singleoff, glittering, fluttering, colourful, breath, spectrum, outward,
 scrolling, rolling, rotating, explode, launch, ripples, flowing, pulsating, tilt, shuttle.
 
+Animated presets, streamed live (no flash writes); Ctrl-C restores the built-in effect:
+
+```bash
+# animated presets, streamed live (no flash writes); Ctrl-C restores the built-in effect
+.venv/bin/nova75-anim ocean                  # wave, aurora, fire, matrix, breathe, twinkle, ocean, showcase
+.venv/bin/nova75-anim breathe -c ff3366 -s 0.5 -b 0.6
+```
+
+```bash
+# function settings: all values are sent every time
+.venv/bin/nova75-settings --sleep 5m --response 2            # add --block-win / --block-alt-f4 / --block-alt-tab
+```
+
+Next: live lighting and screen from the Mac. These likely work on the NOVA75 too.
+
 If the image doesn't appear, switch the screen to its custom image/GIF mode with the knob or the screen's menu.
+
+## Library
+
+The commands are thin wrappers around a Python library you can use from your own app or GUI:
+
+```python
+from nova75 import KEYS, Nova75, NotConnectedError
+
+try:
+    with Nova75() as kb:
+        kb.set_effect("ripples", color=(0, 170, 255), brightness=5, speed=3)
+        kb.set_key_colors({"w": (255, 0, 0), "a": (255, 0, 0), "s": (255, 0, 0), "d": (255, 0, 0)},
+                          default=(0, 0, 40))
+        kb.remap({"capslock": "lctrl", "f1": "mute"})          # replaces the whole layer
+        kb.set_macros([["text:hello"], ["key:cmd+c", "delay:50", "key:cmd+v"]])
+        kb.remap({"f2": "macro:0", "f3": "macro:1"})
+        kb.set_settings(sleep="5m", response=2)
+        kb.sync_clock()
+        kb.upload_image("picture.gif", fit="fill", progress=lambda i, n: print(i, n))
+        kb.live().frame({k["light_index"]: (0, 80, 255) for k in KEYS.values()})
+        print(kb.state.data)                                    # last applied settings
+except NotConnectedError:
+    print("plug the keyboard in by cable")
+```
+
+- **Errors:** bad arguments raise `ValueError`; device problems raise `Nova75Error` subclasses
+  (`NotConnectedError`, `NoAckError`, `TransferError`). The library never prints or exits.
+- **State:** the keyboard can't report its settings, so `Nova75` records what it last applied in
+  `~/.config/nova75/state.json` (override with `NOVA75_STATE`, or pass `state=False` to disable).
+- **Connection:** `nova75.is_connected()` checks for the cable connection without opening anything.
+  hidapi opens the keyboard exclusively on macOS, so keep one `Nova75` open per process.
+- **Lower level:** each feature module has pure `build_*` functions that return the exact bytes
+  (see the tests) and a `send(dev, ...)` function that takes a `nova75.Device`.
+
+## Tests
+
+```bash
+uv pip install -e '.[test]'
+.venv/bin/python -m pytest -q
+```
+
+The tests need no keyboard: they check every packet builder against the bytes verified on a real
+NOVA75 and run each command sequence against a fake device.
 
 ## Device
 
@@ -99,18 +157,3 @@ The firmware does not bounds-check uploads. On the F108 Pro, uploads over 141 fr
 ## Credits
 
 The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/parsiya/f108-pro) (MIT) for the AULA F108 Pro, which shares the NOVA75's USB ID and interface layout. Verified working on a NOVA75 over USB.
-
-## Roadmap
-
-```bash
-# animated presets, streamed live (no flash writes); Ctrl-C restores the built-in effect
-.venv/bin/nova75-anim ocean                  # wave, aurora, fire, matrix, breathe, twinkle, ocean, showcase
-.venv/bin/nova75-anim breathe -c ff3366 -s 0.5 -b 0.6
-```
-
-```bash
-# function settings: all values are sent every time
-.venv/bin/nova75-settings --sleep 5m --response 2            # add --block-win / --block-alt-f4 / --block-alt-tab
-```
-
-Next: live lighting and screen from the Mac. These likely work on the NOVA75 too.

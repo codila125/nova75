@@ -24,3 +24,24 @@ def key_name(raw):
 
 
 KEYS = {key_name(k["name"]): k for k in LAYOUT}  # name -> {hid, key_index, light_index, row, col}
+
+
+def resolve(key):
+    """Key name ('w', 'capslock') or light/key index (int) -> layout entry. Raises ValueError."""
+    if isinstance(key, int):
+        for k in LAYOUT:
+            if k["light_index"] == key:
+                return k
+        raise ValueError(f"no key with index {key}")
+    try:
+        return KEYS[key.lower()]
+    except KeyError:
+        raise ValueError(f"unknown key {key!r}; names: {', '.join(KEYS)}") from None
+
+
+def resolve_light(key):
+    return resolve(key)["light_index"]
+
+
+def resolve_key_index(key):
+    return resolve(key)["key_index"]

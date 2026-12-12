@@ -1,4 +1,4 @@
-"""Sync the AULA NOVA75 screen clock to this computer's local time.
+"""Screen clock sync.
 
 Sequence (all steps with readback): 04 18 begin -> 04 28 init (byte[8]=01)
 -> date/time packet -> 04 02 apply. Packet layout:
@@ -9,7 +9,8 @@ Sequence (all steps with readback): 04 18 begin -> 04 28 init (byte[8]=01)
 import argparse
 import datetime as dt
 
-from .device import CONFIG_PAGE, apply, begin, feature, open_iface
+from .cli import entry
+from .device import command
 
 
 def build_packet(t):
@@ -27,31 +28,31 @@ def build_packet(t):
     return bytes(p)
 
 
-def sync(t=None, verbose=False):
-    t = t or dt.datetime.now()
-    cfg = open_iface(CONFIG_PAGE)
-    begin(cfg)
-    init = bytearray(64)
-    init[0:2] = b"\x04\x28"
-    init[8] = 0x01
-    r1 = feature(cfg, init)
-    r2 = feature(cfg, build_packet(t), check_ack=False)
-    apply(cfg)
-    if verbose:
-        print("init  ->", r1[1:12].hex(" "))
-        print("data  ->", r2[1:12].hex(" "))
-    return t
+def send(dev, t):
+    """Returns the keyboard's replies to (init, data) for diagnostics."""
+    dev.begin()
+    r1 = dev.feature(command(0x04, 0x28, byte8=0x01))
+    r2 = dev.feature(build_packet(t), check_ack=False)
+    dev.apply()
+    return r1, r2
 
 
+@entry
 def main():
     ap = argparse.ArgumentParser(description="Set the AULA NOVA75 screen clock to the local time.")
     ap.add_argument("-v", "--verbose", action="store_true", help="print the keyboard's replies")
     ap.add_argument("--dry-run", action="store_true", help="print the packet without sending it")
     a = ap.parse_args()
+    t = dt.datetime.now()
     if a.dry_run:
-        print(build_packet(dt.datetime.now()).hex(" "))
+        print(build_packet(t).hex(" "))
         return
-    t = sync(verbose=a.verbose)
+    from .api import Nova75
+    with Nova75() as kb:
+        r1, r2 = kb.sync_clock(t)
+    if a.verbose:
+        print("init  ->", r1[:11].hex(" "))
+        print("data  ->", r2[:11].hex(" "))
     print(f"clock set to {t:%Y-%m-%d %H:%M:%S %a}")
 
 

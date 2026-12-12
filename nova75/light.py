@@ -1,4 +1,4 @@
-"""Set the AULA NOVA75 backlight effect.
+"""Built-in backlight effects.
 
 Sequence: 04 18 begin (rb) -> 04 13 init, byte[8]=01 (rb) -> data (no rb)
 -> 04 02 apply (rb) -> 04 F0 finalize (no rb). Data packet:
@@ -7,7 +7,8 @@ Sequence: 04 18 begin (rb) -> 04 13 init, byte[8]=01 (rb) -> data (no rb)
 """
 import argparse
 
-from .device import CONFIG_PAGE, apply, begin, feature, open_iface
+from .cli import parse_color, entry
+from .device import Device, command
 
 MODES = {
     "off": 0, "static": 1, "singleon": 2, "singleoff": 3, "glittering": 4,
@@ -15,19 +16,27 @@ MODES = {
     "scrolling": 10, "rolling": 11, "rotating": 12, "explode": 13, "launch": 14,
     "ripples": 15, "flowing": 16, "pulsating": 17, "tilt": 18, "shuttle": 19,
 }
+USER_LIGHT = 0x80  # per-key "user light" mode, see perkey.py
+MAX_LEVEL = 5      # brightness and speed are 0-5 (6 looks the same as 5)
 
 
-def parse_color(s):
-    s = s.lstrip("#")
-    if len(s) != 6:
-        raise argparse.ArgumentTypeError("colour must be RRGGBB hex, e.g. ffffff")
-    return tuple(bytes.fromhex(s))
+def mode_id(mode):
+    """'ripples' or 15 -> 15."""
+    if isinstance(mode, str):
+        try:
+            return MODES[mode.lower()]
+        except KeyError:
+            raise ValueError(f"unknown effect {mode!r}; one of {', '.join(MODES)}") from None
+    return int(mode)
 
 
 def build_packet(mode, rgb=(255, 255, 255), rainbow=False, brightness=5, speed=3, direction=0):
+    for name, v in (("brightness", brightness), ("speed", speed)):
+        if not 0 <= v <= MAX_LEVEL:
+            raise ValueError(f"{name} must be 0-{MAX_LEVEL}")
     p = bytearray(64)
-    p[0] = mode
-    if mode:
+    p[0] = mode_id(mode)
+    if p[0]:
         p[1:4] = bytes(rgb)
         p[8] = 1 if rainbow else 0
         p[9] = brightness
@@ -37,18 +46,15 @@ def build_packet(mode, rgb=(255, 255, 255), rainbow=False, brightness=5, speed=3
     return bytes(p)
 
 
-def set_effect(packet):
-    cfg = open_iface(CONFIG_PAGE)
-    begin(cfg)
-    init = bytearray(64)
-    init[0:2] = b"\x04\x13"
-    init[8] = 0x01
-    feature(cfg, init)
-    feature(cfg, packet, readback=False)
-    apply(cfg)
-    feature(cfg, [0x04, 0xF0], readback=False)
+def send(dev, packet):
+    dev.begin()
+    dev.feature(command(0x04, 0x13, byte8=0x01))
+    dev.feature(packet, readback=False)
+    dev.apply()
+    dev.finalize()
 
 
+@entry
 def main():
     ap = argparse.ArgumentParser(description="Set the AULA NOVA75 backlight effect.")
     ap.add_argument("mode", choices=list(MODES), help="effect name")
@@ -59,11 +65,13 @@ def main():
     ap.add_argument("-d", "--direction", type=int, default=0, choices=[0, 1])
     ap.add_argument("--dry-run", action="store_true", help="print the data packet without sending it")
     a = ap.parse_args()
-    pkt = build_packet(MODES[a.mode], a.color, a.rainbow, a.brightness, a.speed, a.direction)
+    pkt = build_packet(a.mode, a.color, a.rainbow, a.brightness, a.speed, a.direction)
     if a.dry_run:
         print(pkt.hex(" "))
         return
-    set_effect(pkt)
+    from .api import Nova75
+    with Nova75() as kb:
+        kb.set_effect(a.mode, a.color, a.rainbow, a.brightness, a.speed, a.direction)
     print(f"set {a.mode}")
 
 

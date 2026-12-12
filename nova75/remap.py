@@ -1,4 +1,4 @@
-"""Remap keys on the AULA NOVA75 (normal layer or Fn layer).
+"""Key remapping (normal layer or Fn layer).
 
 Sequence: 04 18 -> 04 11 (normal) / 04 27 (Fn), byte[8]=09 -> 576-byte table in
 9 packets (readback after the last) -> 04 02 -> 04 F0 (readback).
@@ -14,8 +14,9 @@ Slot formats:
 """
 import argparse
 
-from .device import CONFIG_PAGE, apply, begin, feature, open_iface
-from .layout import KEYS
+from .cli import entry
+from .device import command
+from .layout import KEYS, resolve_key_index
 
 TABLE = 0x240
 MODS = {"lctrl": 0x01, "ctrl": 0x01, "lshift": 0x02, "shift": 0x02, "lalt": 0x04, "alt": 0x04, "opt": 0x04,
@@ -44,7 +45,10 @@ def parse_action(spec):
         return bytes([0x03, MEDIA[spec], 0, 0])
     if spec.startswith("macro:"):  # macro:N or macro:N:LOOPS
         _, n, *loops = spec.split(":")
-        return bytes([0x06, int(n), int(loops[0]) if loops else 1, 0])
+        n, loops = int(n), int(loops[0]) if loops else 1
+        if not 0 <= n < 100 or not 1 <= loops <= 255:
+            raise ValueError("macro index must be 0-99 and loops 1-255")
+        return bytes([0x06, n, loops, 0])
     *mod_parts, last = spec.split("+")
     mods = 0
     for m in mod_parts:
@@ -65,17 +69,21 @@ def build_table(remaps):
     return bytes(buf)
 
 
-def send(remaps, fn_layer=False):
-    cfg = open_iface(CONFIG_PAGE)
-    begin(cfg)
-    feature(cfg, bytes([0x04, 0x27 if fn_layer else 0x11, 0, 0, 0, 0, 0, 0, 0x09]))
-    table = build_table(remaps)
-    for i in range(0, TABLE, 64):
-        feature(cfg, table[i:i + 64], readback=(i + 64 == TABLE), check_ack=False)
-    apply(cfg)
-    feature(cfg, [0x04, 0xF0], check_ack=False)
+def build_remaps(mapping):
+    """{'capslock': 'lctrl', 'end': 'cmd+c'} -> {key_index: slot}. Raises ValueError."""
+    return {resolve_key_index(src): parse_action(act) for src, act in mapping.items()}
 
 
+def send(dev, remaps, fn_layer=False):
+    """remaps: {key_index: 4-byte slot}. Replaces the whole layer."""
+    dev.begin()
+    dev.feature(command(0x04, 0x27 if fn_layer else 0x11, byte8=0x09))
+    dev.send_chunks(build_table(remaps))
+    dev.apply()
+    dev.finalize(readback=True)
+
+
+@entry
 def main():
     ap = argparse.ArgumentParser(
         description="Remap NOVA75 keys. Each call replaces the whole layer; unlisted keys revert to default.",
@@ -96,20 +104,21 @@ def main():
         return
     if not a.assign and not a.reset:
         ap.error("give KEY=ACTION pairs or --reset")
-    remaps = {}
+    mapping = {}
     for item in a.assign:
         src, _, act = item.partition("=")
-        if src.lower() not in KEYS:
-            ap.error(f"unknown key {src!r}; see --list")
-        try:
-            remaps[KEYS[src.lower()]["key_index"]] = parse_action(act)
-        except ValueError as e:
-            ap.error(str(e))
+        mapping[src.lower()] = act
+    try:
+        remaps = build_remaps(mapping)
+    except ValueError as e:
+        ap.error(str(e))
     if a.dry_run:
         for idx, slot in sorted(remaps.items()):
             print(f"key_index {idx:3d} @0x{idx * 4:03x}: {slot.hex(' ')}")
         return
-    send(remaps, a.fn)
+    from .api import Nova75
+    with Nova75() as kb:
+        kb.remap(mapping, fn=a.fn)
     layer = "Fn" if a.fn else "normal"
     print(f"{layer} layer: {len(remaps)} remap(s) set, all other keys default")
 

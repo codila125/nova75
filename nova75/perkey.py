@@ -1,4 +1,4 @@
-"""Set per-key backlight colours on the AULA NOVA75.
+"""Per-key backlight colours.
 
 1. Switch to "user light" mode (lighting packet with mode 0x80, byte[9] = brightness):
    04 18 -> 04 13 (byte[8]=01) -> data -> 04 02 -> 04 F0
@@ -6,57 +6,50 @@
    04 18 -> 04 23 (byte[8]=09, RGB) -> 576 bytes in 9 packets (readback after the last)
    -> 04 02 -> 04 F0 (readback)
 
-Table: 144 four-byte slots at light_index * 4: [light_index, R, G, B]; last 2 bytes are the trailer.
-light_index values come from layout.json (extracted from the official driver).
+Table: 144 four-byte slots at light_index * 4: [light_index, R, G, B]; last 2 bytes AA 55.
 """
 import argparse
 
-from .device import CONFIG_PAGE, apply, begin, feature, open_iface
-from .layout import KEYS as ALL_KEYS
+from . import light
+from .cli import parse_color, entry
+from .device import command
+from .layout import resolve_light
 
 TABLE = 0x240
-KEYS = {name: k["light_index"] for name, k in ALL_KEYS.items()}
 
 
-def parse_color(s):
-    s = s.lstrip("#")
-    if len(s) != 6:
-        raise argparse.ArgumentTypeError(f"bad colour {s!r}; use RRGGBB")
-    return tuple(bytes.fromhex(s))
-
-
-def build_table(colors, trailer=b"\xaa\x55"):
-    """colors: {light_index: (r, g, b)}"""
+def build_table(colors):
+    """colors: {light_index: (r, g, b)} -> 576-byte table."""
     buf = bytearray(TABLE)
     for idx, (r, g, b) in colors.items():
+        if not 0 < idx < TABLE // 4 - 1:
+            raise ValueError(f"light_index {idx} out of range")
         buf[idx * 4: idx * 4 + 4] = bytes([idx, r, g, b])
-    buf[-2:] = trailer
+    buf[-2:] = b"\xaa\x55"
     return bytes(buf)
 
 
-def set_keys(colors, brightness=5, trailer=b"\xaa\x55"):
-    cfg = open_iface(CONFIG_PAGE)
-
-    begin(cfg)
-    feature(cfg, bytes([0x04, 0x13, 0, 0, 0, 0, 0, 0, 0x01]))
-    mode = bytearray(64)
-    mode[0] = 0x80
-    mode[9] = brightness
-    mode[14:16] = trailer
-    feature(cfg, mode, readback=False)
-    apply(cfg)
-    feature(cfg, [0x04, 0xF0], readback=False)
-
-    begin(cfg)
-    feature(cfg, bytes([0x04, 0x23, 0, 0, 0, 0, 0, 0, 0x09]))
-    table = build_table(colors, trailer)
-    for i in range(0, TABLE, 64):
-        feature(cfg, table[i:i + 64], readback=(i + 64 == TABLE), check_ack=False)
-    apply(cfg)
-    feature(cfg, [0x04, 0xF0], check_ack=False)
+def build_mode_packet(brightness):
+    p = bytearray(64)
+    p[0] = light.USER_LIGHT
+    p[9] = brightness
+    p[14:16] = b"\xaa\x55"
+    return bytes(p)
 
 
+def send(dev, colors, brightness=5):
+    """colors: {light_index: (r, g, b)}; unlisted keys are off."""
+    light.send(dev, build_mode_packet(brightness))
+    dev.begin()
+    dev.feature(command(0x04, 0x23, byte8=0x09))
+    dev.send_chunks(build_table(colors))
+    dev.apply()
+    dev.finalize(readback=True)
+
+
+@entry
 def main():
+    from .layout import KEYS
     ap = argparse.ArgumentParser(
         description="Set per-key colours. Example: nova75-perkey --all 000030 w=ff0000 a=ff0000 s=ff0000 d=ff0000")
     ap.add_argument("assign", nargs="*", help="KEY=RRGGBB (see --list for names)")
@@ -68,15 +61,19 @@ def main():
     if a.list:
         print(" ".join(KEYS))
         return
-    colors = {idx: a.all for idx in KEYS.values()} if a.all else {}
+    colors = {name: a.all for name in KEYS} if a.all else {}
     for item in a.assign:
         name, _, col = item.partition("=")
-        if name.lower() not in KEYS:
-            ap.error(f"unknown key {name!r}; see --list")
-        colors[KEYS[name.lower()]] = parse_color(col)
+        try:
+            resolve_light(name)
+            colors[name.lower()] = parse_color(col)
+        except (ValueError, argparse.ArgumentTypeError) as e:
+            ap.error(str(e))
     if not colors:
         ap.error("nothing to set; give --all and/or KEY=RRGGBB")
-    set_keys(colors, a.brightness)
+    from .api import Nova75
+    with Nova75() as kb:
+        kb.set_key_colors(colors, a.brightness)
     print(f"set {len(colors)} keys")
 
 

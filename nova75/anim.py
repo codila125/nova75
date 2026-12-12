@@ -9,7 +9,8 @@ import random
 import time
 
 from .layout import KEYS
-from .light import MODES, build_packet, set_effect
+from .cli import entry
+from .light import MODES
 from .live import Live
 
 KEYLIST = list(KEYS.values())
@@ -141,6 +142,7 @@ def run(names, seconds, color, speed, brightness, live=None):
             live.frame(scale(p.frame(time.monotonic() - t0), brightness))
 
 
+@entry
 def main():
     ap = argparse.ArgumentParser(description="Animated lighting presets (streamed live; Ctrl-C to stop).")
     ap.add_argument("preset", choices=list(PRESETS) + ["showcase"], help="'showcase' cycles through all")
@@ -155,13 +157,15 @@ def main():
     color = tuple(bytes.fromhex(a.color.lstrip("#")))
     names = list(PRESETS) if a.preset == "showcase" else [a.preset]
     seconds = a.seconds or (6 if a.preset == "showcase" else None)
-    try:
-        run(names, seconds, color, a.speed, max(0.0, min(1.0, a.brightness)))
-    except KeyboardInterrupt:
-        pass
-    finally:
-        if not a.keep:
-            set_effect(build_packet(MODES[a.restore], rainbow=True))
+    from .api import Nova75
+    with Nova75() as kb:
+        try:
+            run(names, seconds, color, a.speed, max(0.0, min(1.0, a.brightness)), live=Live(kb.dev))
+        except KeyboardInterrupt:
+            pass
+        finally:
+            if not a.keep:
+                kb.set_effect(a.restore, rainbow=True)
 
 
 if __name__ == "__main__":

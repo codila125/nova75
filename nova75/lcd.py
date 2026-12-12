@@ -20,11 +20,12 @@ built-in menu graphics. Frames are capped at MAX_FRAMES (the vendor limit) for t
 """
 import argparse
 import math
-import sys
+import warnings
 
 from PIL import Image, ImageOps, ImageSequence
 
-from .device import CONFIG_PAGE, LCD_PAGE, apply, begin, feature, open_iface
+from .cli import entry
+from .device import TransferError, command
 
 W, H = 240, 135
 PAGE = 4096
@@ -32,8 +33,14 @@ HDR = 256
 MAX_FRAMES = 107  # gif_maxframes from the official NOVA75 driver; firmware does not enforce it.
 
 
-def load_frames(path, fit):
-    im = Image.open(path)
+def load_frames(image, fit="fill"):
+    """Path or PIL image (GIFs keep their frames) -> (frames, delays_ms), resized to 240x135.
+
+    fit: 'fill' crops to fill the screen, 'pad' letterboxes. Truncates to MAX_FRAMES with a warning.
+    """
+    if fit not in ("fill", "pad"):
+        raise ValueError("fit must be 'fill' or 'pad'")
+    im = image if isinstance(image, Image.Image) else Image.open(image)
     frames, delays = [], []
     for fr in ImageSequence.Iterator(im):
         rgb = fr.convert("RGB")
@@ -44,12 +51,16 @@ def load_frames(path, fit):
         frames.append(rgb)
         delays.append(fr.info.get("duration", 100))
         if len(frames) == MAX_FRAMES:
-            print(f"warning: truncated to {MAX_FRAMES} frames", file=sys.stderr)
+            if getattr(im, "n_frames", 1) > MAX_FRAMES:
+                warnings.warn(f"truncated to {MAX_FRAMES} frames (the keyboard's limit)")
             break
     return frames, delays
 
 
 def build_buffer(frames, delays):
+    """Frames (240x135 RGB) and delays (ms) -> (buffer, page_count)."""
+    if not 1 <= len(frames) <= MAX_FRAMES:
+        raise ValueError(f"need 1-{MAX_FRAMES} frames")
     data = bytearray(b"\xff" * HDR)
     data[0] = len(frames)
     for i, ms in enumerate(delays):
@@ -64,23 +75,27 @@ def build_buffer(frames, delays):
     return bytes(data), pages
 
 
-def upload(buf, pages, slot):
-    cfg, lcd = open_iface(CONFIG_PAGE), open_iface(LCD_PAGE)
-    begin(cfg)
-    hdr = bytearray(64)
-    hdr[0:3] = bytes([0x04, 0x72, slot])
+def send(dev, buf, pages, slot=1, progress=None):
+    """Upload a buffer from build_buffer(). progress(sent, total) is called after each page."""
+    dev.begin()
+    hdr = bytearray(command(0x04, 0x72, slot))
     hdr[8], hdr[9] = pages & 0xFF, pages >> 8
-    feature(cfg, hdr)
+    dev.feature(hdr)
+    lcd = dev.lcd
+    missed = 0
     for i in range(pages):
         if lcd.write(b"\x00" + buf[i * PAGE:(i + 1) * PAGE]) < 0:
-            sys.exit(f"write failed on page {i + 1}: {lcd.error()}")
+            raise TransferError(f"LCD page {i + 1}/{pages} write failed: {lcd.error()}")
         if not lcd.read(64, 300):
-            print(f"\nwarning: no ack for page {i + 1}", file=sys.stderr)
-        print(f"\rpage {i + 1}/{pages}", end="", flush=True)
-    print()
-    apply(cfg)
+            missed += 1
+        if progress:
+            progress(i + 1, pages)
+    dev.apply()
+    if missed:
+        warnings.warn(f"{missed} of {pages} pages weren't acknowledged")
 
 
+@entry
 def main():
     ap = argparse.ArgumentParser(description="Upload an image or GIF to the AULA NOVA75 screen.")
     ap.add_argument("image", nargs="?", help="PNG/JPG/GIF; resized to 240x135")
@@ -92,7 +107,9 @@ def main():
     a = ap.parse_args()
 
     if a.probe:
-        print(bytes(open_iface(CONFIG_PAGE).get_feature_report(0, 65)).hex(" "))
+        from .device import Device
+        with Device() as dev:
+            print(dev.read_raw().hex(" "))
         return
     if not a.image:
         ap.error("image is required")
@@ -103,10 +120,12 @@ def main():
         print(f"{len(frames)} frame(s); preview written to {a.preview}")
         return
 
-    buf, pages = build_buffer(frames, delays)
-    print(f"{len(frames)} frame(s), {pages} pages -> slot {a.slot}")
-    upload(buf, pages, a.slot)
-    print("done")
+    print(f"{len(frames)} frame(s) -> slot {a.slot}")
+    from .api import Nova75
+    with Nova75() as kb:
+        kb.upload_image(a.image, fit=a.fit, slot=a.slot,
+                        progress=lambda i, n: print(f"\rpage {i}/{n}", end="", flush=True))
+    print("\ndone")
 
 
 if __name__ == "__main__":

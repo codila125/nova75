@@ -1,4 +1,4 @@
-"""Function settings for the AULA NOVA75: sleep time, key response time, key blocking, Fn switch.
+"""Function settings: sleep time, key response time, key blocking, Fn switch.
 
 Decoded from the official driver (DeviceDriver.exe 1.0.0.4, sender at 0x4141a0):
   04 18 (rb) -> 04 17, byte[2]=01, byte[8]=01 (rb) -> data (no rb) -> 04 02 (rb)
@@ -17,12 +17,17 @@ The keyboard can't report these, so every send sets ALL of them.
 """
 import argparse
 
-from .device import CONFIG_PAGE, apply, begin, feature, open_iface
+from .cli import entry
+from .device import command
 
 SLEEP = {"never": 0, "1m": 1, "5m": 2, "30m": 3}
 
 
 def build_packet(sleep, response, fn_switch=False, block_win=False, block_alt_f4=False, block_alt_tab=False):
+    if sleep not in SLEEP:
+        raise ValueError(f"sleep must be one of {', '.join(SLEEP)}")
+    if not 1 <= response <= 5:
+        raise ValueError("response must be 1-5")
     p = bytearray(64)
     p[0:2] = b"\x00\x01"
     p[2] = int(block_alt_tab)
@@ -35,14 +40,14 @@ def build_packet(sleep, response, fn_switch=False, block_win=False, block_alt_f4
     return bytes(p)
 
 
-def send(packet):
-    cfg = open_iface(CONFIG_PAGE)
-    begin(cfg)
-    feature(cfg, bytes([0x04, 0x17, 0x01, 0, 0, 0, 0, 0, 0x01]))
-    feature(cfg, packet, readback=False)
-    apply(cfg)
+def send(dev, packet):
+    dev.begin()
+    dev.feature(command(0x04, 0x17, 0x01, byte8=0x01))
+    dev.feature(packet, readback=False)
+    dev.apply()
 
 
+@entry
 def main():
     ap = argparse.ArgumentParser(
         description="Set NOVA75 function settings. All values are sent every time, so give the ones you want.")
@@ -55,11 +60,15 @@ def main():
     ap.add_argument("--block-alt-tab", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="print the packet without sending it")
     a = ap.parse_args()
-    pkt = build_packet(a.sleep, a.response, a.fn_switch, a.block_win, a.block_alt_f4, a.block_alt_tab)
+    opts = dict(sleep=a.sleep, response=a.response, fn_switch=a.fn_switch, block_win=a.block_win,
+                block_alt_f4=a.block_alt_f4, block_alt_tab=a.block_alt_tab)
     if a.dry_run:
+        pkt = build_packet(**opts)
         print(pkt[:9].hex(" "), "...", pkt[62:].hex(" "))
         return
-    send(pkt)
+    from .api import Nova75
+    with Nova75() as kb:
+        kb.set_settings(**opts)
     print(f"sleep={a.sleep} response=level {a.response} fn_switch={int(a.fn_switch)} "
           f"block win/alt+f4/alt+tab={int(a.block_win)}/{int(a.block_alt_f4)}/{int(a.block_alt_tab)}")
 
