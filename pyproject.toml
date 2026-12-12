@@ -1,0 +1,14 @@
+[project]
+name = "nova75"
+version = "0.1.0"
+description = "Open-source tools for the AULA NOVA75 keyboard (LCD image upload)"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["hidapi>=0.14", "pillow>=10"]
+
+[project.scripts]
+nova75-lcd = "nova75.lcd:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

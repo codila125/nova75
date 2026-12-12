@@ -1,0 +1,62 @@
+# nova75
+
+Open-source tools for the **AULA NOVA75** keyboard on macOS (and anything else hidapi supports), without the vendor driver.
+
+Currently: upload a custom image or GIF to the keyboard's 240×135 screen.
+
+## Install
+
+```bash
+uv venv && uv pip install -e .
+```
+
+## Usage
+
+Plug the keyboard in **by cable**, then:
+
+```bash
+# upload an image (cropped to fill the screen)
+.venv/bin/nova75-lcd photo.png
+
+# letterbox instead of crop
+.venv/bin/nova75-lcd photo.png --fit pad
+
+# check the resized result without touching the keyboard
+.venv/bin/nova75-lcd photo.png --preview out.png
+
+# GIFs work too (capped at 30 frames, see Safety)
+.venv/bin/nova75-lcd anim.gif
+```
+
+If the image doesn't appear, switch the screen to its custom image/GIF mode with the knob or the screen's menu.
+
+## Device
+
+| | |
+|---|---|
+| USB ID | `0C45:800A` (Sonix) |
+| Interface 0 | keyboard |
+| Interface 1 | media / mouse |
+| Interface 2 | vendor `0xFF68`: LCD data, 4096-byte output, 64-byte input |
+| Interface 3 | vendor `0xFF13`: config, 64-byte feature reports |
+
+## Protocol
+
+1. `04 18` begin: feature report on interface 3, then GET_REPORT readback (`byte[3] = 01` is ACK)
+2. `04 72 <slot>` header, page count as uint16 LE in bytes 8–9
+3. Data: 4096-byte pages as **interrupt OUT** on interface 2, 64-byte ack after each. Sending pages as SET_REPORT control transfers crashes the firmware.
+4. `04 02` apply
+
+Image buffer: 256-byte header (`byte0` = frame count, `byte1..N` = per-frame delay in centiseconds ÷ 2, rest `0xFF`), then 240×135 RGB565 little-endian frames, padded to a multiple of 4096.
+
+## Safety
+
+The firmware does not bounds-check uploads. On the F108 Pro, uploads over 141 frames overwrote the built-in menu graphics. The NOVA75's limit is unknown, so this tool caps GIFs at 30 frames. If the keyboard freezes, unplug and replug it.
+
+## Credits
+
+The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/parsiya/f108-pro) (MIT) for the AULA F108 Pro, which shares the NOVA75's USB ID and interface layout. Verified working on a NOVA75 over USB.
+
+## Roadmap
+
+The F108 Pro project also documents lighting, per-key RGB, key remapping and clock sync over the same config interface. These likely work on the NOVA75 too.
