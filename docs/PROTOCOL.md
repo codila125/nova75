@@ -24,7 +24,7 @@ All commands are 64-byte **feature reports on interface 3** (usage page `0xFF13`
 - Many data packets end in a trailer `uint16 0x55AA` stored little-endian, so the bytes on the
   wire are **`AA 55`**. With the bytes reversed, the keyboard still ACKs but silently drops the data.
 - The vendor driver never reads settings back, but the firmware has read-back commands (`04 05`, `04 10`,
-  `04 12`, `04 14`, `04 16`, `04 22`), found by static analysis and not yet tested. See [FIRMWARE.md](FIRMWARE.md#configuration-commands).
+  `04 12`, `04 14`, `04 16`, `04 22`), found by static analysis; `05`, `12` and `16` are verified. See [FIRMWARE.md](FIRMWARE.md#configuration-commands).
 
 ## Transactions
 
@@ -51,8 +51,11 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | `00 80` | Sidelight brightness | | unverified |
 | `04 20`, `byte[8]=08` | Real-time per-key lighting | 512 B, below | **NOVA75 ✓** |
 | `04 F5` | Key colour readback (KB → host) | | unverified |
-| `04 05`, `byte[8]=count` | Read device info (VID, PID, version) | ACK, then data | **NOVA75 ✓** |
-| `04 10` / `12` / `14` / `16` / `22` | Read back remaps / lighting / macros / settings / per-key colours | | from firmware, unverified |
+| `04 05`, `byte[8]=packets` | Read device info (VID, PID, version) | Yes | **NOVA75 ✓** |
+| `04 12` / `04 16`, `byte[8]=1` | Read back lighting effect / function settings | Yes | **NOVA75 ✓** |
+| `04 10` / `14` / `22` | Read back remaps / macros / per-key colours | Yes | from firmware, unverified |
+
+Reads must be framed `04 18` → read → data GET_REPORTs → `04 02`; see [FIRMWARE.md](FIRMWARE.md#configuration-commands).
 | `04 38`, `04 AB` | Undocumented (bulk-upload mode? / internal state switch) | | **do not send** |
 | `05 10` | Lighting over the 2.4 GHz dongle (single packet) | | unverified |
 | `7F 03` | LCD upload header over the 2.4 GHz dongle | | unverified |

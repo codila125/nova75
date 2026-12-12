@@ -43,13 +43,23 @@ The vendor driver never sends them, which is why the keyboard looked write-only.
 | `04 22` | `04 23` | `0x9C00`, 9 packets | per-key colours |
 | `04 14` | `04 15` | `0xA000`, 48 packets | macros |
 
-**`04 05` is verified on the NOVA75:** send `04 05 00 00 00 00 00 00 <count>` (count ≤ 2), then one
-GET_REPORT returns the ACK (`04 05 00 01 …`) and each further GET_REPORT returns 64 bytes of data. No
-begin/apply is needed and nothing is written. Live reply: `40 30 00 00 45 0C 0A 80 00 01 FF FF`, i.e.
-VID `0x0C45`, PID `0x800A`, version `0x0100`. The stock image holds `01 88` where the device reports
-`0A 80`, so the updater patches the PID into this block when flashing.
+**Verified on the NOVA75: `04 05`, `04 12`, `04 16`.** Frame reads like writes, with an ACK read after
+each command:
 
-The other reads are **unverified on hardware.** The read path is a plain memory read (`0x397A` points the USB
+1. `04 18` (begin)
+2. `04 <read op> 00 00 00 00 00 00 <packets>`
+3. one GET_REPORT per data packet (64 bytes each)
+4. `04 02` (apply); reply bytes 4–5 change with the data read, probably a checksum
+
+Without the begin/apply framing the first read works but leaves the handler busy, and later commands
+are refused with byte 3 = `FF` until a framed transaction clears it. Nothing is written by a read.
+
+Observed data: `04 05` → `40 30 00 00 45 0C 0A 80 00 01 FF FF` (VID `0x0C45`, PID `0x800A`, version
+`0x0100`; the stock image holds `01 88` there, so the updater patches the PID in when flashing).
+`04 12` and `04 16` return byte-for-byte the effect and settings packets last written with `04 13`
+and `04 17`.
+
+`04 10`, `04 14` and `04 22` (remaps, macros, per-key colours) are **unverified on hardware.** The read path is a plain memory read (`0x397A` points the USB
 transfer at the flash address), so it should be low-risk, but the exact host sequence (header, packet
 count, GET_REPORT pacing) still has to be tested.
 
