@@ -8,6 +8,7 @@ Currently:
 - set the backlight effect, colour, brightness and speed
 - set per-key colours
 - remap keys (normal and Fn layers)
+- store macros and bind them to keys
 
 ## Install
 
@@ -51,6 +52,11 @@ Plug the keyboard in **by cable**, then:
 .venv/bin/nova75-remap --fn up=volup down=voldown     # Fn layer
 .venv/bin/nova75-remap --reset                         # back to stock (add --fn for the Fn layer)
 .venv/bin/nova75-remap --list                          # key names, modifiers, media actions
+
+# macros: upload (replaces all stored macros), then bind
+.venv/bin/nova75-macro --macro "text:hello" --macro "key:cmd+c" "delay:50" "key:cmd+v"
+.venv/bin/nova75-remap f1=macro:0 f2=macro:1
+.venv/bin/nova75-macro --clear
 ```
 
 Effects: off, static, singleon, singleoff, glittering, fluttering, colourful, breath, spectrum, outward,
@@ -94,4 +100,6 @@ The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/par
 
 ## Roadmap
 
-Next: macros, function settings (sleep time, key response), and live lighting/screen from the Mac. These likely work on the NOVA75 too.
+Experimental: `nova75-settings` (sleep time, key response, key blocking), decoded from the driver but untested.
+
+Next: live lighting and screen from the Mac. These likely work on the NOVA75 too.

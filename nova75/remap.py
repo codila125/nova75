@@ -10,6 +10,7 @@ Slot formats:
   00 00 00 00        default (no remap)
   02 <mods> <hid> 00 key, optionally with modifiers (mods: HID bitmask, LCtrl=01 ... RWin=80)
   03 <usage> 00 00   consumer/media key
+  06 <macro> <loops> 00  run a stored macro (see macro.py)
 """
 import argparse
 
@@ -41,6 +42,9 @@ def parse_action(spec):
         return bytes(4)
     if spec in MEDIA:
         return bytes([0x03, MEDIA[spec], 0, 0])
+    if spec.startswith("macro:"):  # macro:N or macro:N:LOOPS
+        _, n, *loops = spec.split(":")
+        return bytes([0x06, int(n), int(loops[0]) if loops else 1, 0])
     *mod_parts, last = spec.split("+")
     mods = 0
     for m in mod_parts:
@@ -75,7 +79,7 @@ def send(remaps, fn_layer=False):
 def main():
     ap = argparse.ArgumentParser(
         description="Remap NOVA75 keys. Each call replaces the whole layer; unlisted keys revert to default.",
-        epilog="Examples: capslock=lctrl   end=cmd+c   f1=mute   --reset")
+        epilog="Examples: capslock=lctrl   end=cmd+c   f1=mute   end=macro:0   --reset")
     ap.add_argument("assign", nargs="*", help="KEY=ACTION (KEY from --list; ACTION is a key, mod+key, or media)")
     ap.add_argument("--fn", action="store_true", help="edit the Fn layer instead of the normal layer")
     ap.add_argument("--reset", action="store_true", help="clear all remaps on the layer")
@@ -88,6 +92,7 @@ def main():
         print("extra targets:", " ".join(EXTRA_HID))
         print("modifiers:", " ".join(MODS))
         print("media:", " ".join(MEDIA))
+        print("macros: macro:N or macro:N:LOOPS (upload with nova75-macro)")
         return
     if not a.assign and not a.reset:
         ap.error("give KEY=ACTION pairs or --reset")

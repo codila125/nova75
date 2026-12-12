@@ -44,9 +44,9 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | `04 13`, `byte[8]=01` | Lighting effect | 1 packet, below | **NOVA75 ✓** |
 | `04 23`, `byte[8]=09` RGB | Per-key RGB | 576 B in 9 packets, below | **NOVA75 ✓** |
 | `04 11`, `byte[8]=09` | Key remap, normal layer | 576 B (9 packets) | **NOVA75 ✓** |
-| `04 27`, `byte[8]=09` | Key remap, FN layer | 576 B (9 packets) | F108 ✓ |
-| `04 19` / `04 15` | Macros | see f108-pro `macro-protocol.md` | unverified |
-| `04 17` + `00 01` | FN lock, sleep time, key response time | trailer `AA 55` | unverified |
+| `04 27`, `byte[8]=09` | Key remap, FN layer | 576 B (9 packets) | **NOVA75 ✓** |
+| `04 19` / `04 15` | Macros | below | **NOVA75 ✓** |
+| `04 17` + `00 01` | Function settings (sleep, key response, key blocking, Fn switch) | below | decoded from driver, untested |
 | `00 80` | Sidelight brightness | | unverified |
 | `04 20` | Live custom-light preview | | unverified |
 | `04 F5` | Key colour readback (KB → host) | | unverified |
@@ -130,14 +130,14 @@ last two bytes `AA 55`. Unlisted keys are off. Verified on the NOVA75 with all 8
 [KEYMAP.md](KEYMAP.md): WASD red, Esc green, the rest dim blue, all on the right keys.
 (The f108-pro Go code writes this trailer as `55 AA`; `AA 55` works on the NOVA75.)
 
-## Key remap (NOVA75 ✓ normal layer; Fn layer F108 ✓)
+## Key remap (NOVA75 ✓)
 
 Sequence: `04 18` → `04 11` (normal) or `04 27` (Fn), `byte[8]=09` → 576-byte table as 9 × 64-byte
 feature reports (readback only after the last) → `04 02` → `04 F0` (readback).
 
 576-byte table of 4-byte slots, where the slot position is `key_index * 4`, ending in a trailer `AA 55`
 at `0x23E`. **Each send replaces the whole layer**: slots left at zero revert to default, so an all-zero
-table is a reset. Verified on the NOVA75 by mapping End (`key_index` 120) to `x` (`02 00 1B 00`) and resetting.
+table is a reset. Verified on the NOVA75 by mapping End (`key_index` 120) to `x` (`02 00 1B 00`), Fn+K to `z` on the Fn layer, and resetting both.
 Slot formats:
 
 | Type | Bytes | Meaning |
@@ -147,11 +147,34 @@ Slot formats:
 | `02` | `02 <mods> <hid usage> 00` | key with modifiers (bitmask: `01` LCtrl, `02` LShift, `04` LAlt, `08` LWin/Cmd, `10`/`20`/`40`/`80` right-hand). A bare modifier is `02 <bit> 00 00` |
 | `03` | `03 <usage> 00 00` | consumer key: `CD` play/pause, `B7` stop, `B6` prev, `B5` next, `E9` vol+, `EA` vol−, `E2` mute |
 | `05` | `05 02 <v> 00` | profile switch (unverified) |
-| `06` | `06 <macro#> <loops> <p>` | run macro (unverified) |
+| `06` | `06 <macro#> <loops> 00` | run stored macro (NOVA75 ✓ with loops = 1) |
 | `07` | `07 p1 p2 p3` | mouse function (unverified) |
 
 `key_index` values are **model-specific**. The NOVA75's 80 keys are listed in [KEYMAP.md](KEYMAP.md)
 (extracted from its official driver). Per-key RGB uses `light_index`, which equals `key_index` on this board.
+
+## Macros (NOVA75 ✓)
+
+Upload (replaces every stored macro): `04 19` (readback) → `04 15` with `byte[8]` = packet count (readback)
+→ buffer as N × 64-byte feature reports (readback after the last) → `04 02` (readback). No `04 18`.
+
+Buffer (max 0xE00): 100 header slots × 4 bytes = u16 LE offset of the macro's block + `00 00`
+(`FF FF FF FF` = empty). Each block: u16 LE event count, 6 zero bytes, then 4-byte events
+`[delay_lo, delay_hi, code, flag]`: `B0` key down, `30` key up, `90` mouse down, `10` mouse up (codes
+`01` left, `04` right, `02` middle), `50` delay. Padded to 64 bytes; last two bytes `AA 55`.
+Limit: (macros + events) × 8 ≤ 2700.
+
+**Every key/mouse event must be followed by a delay event (≥ 10 ms)**, and the count includes them. The
+driver always does this (`DeviceDriver.exe` 0x42d909). Without it the NOVA75 presses the first key and
+never releases it, so the OS auto-repeats it. Verified: macro "hi" bound to End via `06 00 01 00`.
+
+## Function settings (decoded, untested)
+
+From `DeviceDriver.exe` 1.0.0.4 (sender at 0x4141a0): `04 18` → `04 17` (`byte[2]=01`, `byte[8]=01`, readback)
+→ data (no readback) → `04 02`. Data: `[0-1] 00 01`, `[2]` block Alt+Tab, `[3]` block Alt+F4,
+`[4]` block Win key, `[5]` fn_switch, `[6]` sleep (0 never, 1 = 1 min, 2 = 5 min, 3 = 30 min),
+`[8]` key response level 1–5, `[62-63] AA 55`. The checkbox-to-byte mapping is inferred from the order
+the dialog creates its controls.
 
 ## Firmware
 
