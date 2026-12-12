@@ -8,7 +8,8 @@
 //! 6 sleep (0 never, 1 = 1 min, 2 = 5 min, 3 = 30 min) | 8 response level 1-5 | 62-63 AA 55
 //! ```
 //!
-//! The keyboard can't report these, so every send sets all of them.
+//! Every send sets all of them; read the current values with
+//! [`Nova75::read_settings`](crate::Nova75::read_settings).
 
 use std::fmt;
 use std::str::FromStr;
@@ -50,6 +51,16 @@ impl Sleep {
             Self::OneMinute => "1m",
             Self::FiveMinutes => "5m",
             Self::ThirtyMinutes => "30m",
+        }
+    }
+
+    const fn from_code(code: u8) -> Option<Self> {
+        match code {
+            0 => Some(Self::Never),
+            1 => Some(Self::OneMinute),
+            2 => Some(Self::FiveMinutes),
+            3 => Some(Self::ThirtyMinutes),
+            _ => None,
         }
     }
 
@@ -172,6 +183,27 @@ impl Settings {
         p[62..].copy_from_slice(&TRAILER);
         p
     }
+
+    /// Parse a settings packet, as returned by [`Nova75::read_settings`](crate::Nova75::read_settings).
+    ///
+    /// # Errors
+    /// Fewer than 9 bytes, or an unknown sleep code or response level.
+    pub fn from_packet(p: &[u8]) -> Result<Self> {
+        let p = p.get(..9).ok_or_else(|| Error::invalid("settings packet is too short"))?;
+        Ok(Self {
+            sleep: Sleep::from_code(p[6])
+                .ok_or_else(|| Error::invalid(format!("unknown sleep code {}", p[6])))?,
+            response: Response::try_from(p[8])?,
+            fn_switch: p[5] != 0,
+            block_win: p[4] != 0,
+            block_alt_f4: p[3] != 0,
+            block_alt_tab: p[2] != 0,
+        })
+    }
+}
+
+pub(crate) fn read<T: Transport>(dev: &mut Device<T>) -> Result<Settings> {
+    Settings::from_packet(&dev.read(op::READ_SETTINGS, 1)?)
 }
 
 pub(crate) fn send<T: Transport>(dev: &mut Device<T>, settings: Settings) -> Result<()> {
@@ -191,6 +223,26 @@ mod tests {
         assert_eq!(&p[..9], &[0, 1, 0, 0, 0, 0, 2, 0, 2]);
         assert_eq!(&p[62..], &TRAILER);
         assert!(p[9..62].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn packet_round_trips() {
+        let s = Settings {
+            sleep: Sleep::ThirtyMinutes,
+            response: Response::SLOWEST,
+            fn_switch: true,
+            block_win: true,
+            block_alt_f4: false,
+            block_alt_tab: true,
+        };
+        assert_eq!(Settings::from_packet(&s.packet()).unwrap(), s);
+    }
+
+    #[test]
+    fn parses_packet_read_from_keyboard() {
+        let read = [0, 1, 0, 0, 0, 0, 2, 0, 2];
+        assert_eq!(Settings::from_packet(&read).unwrap(), Settings::default());
+        assert!(Settings::from_packet(&[0, 1, 0, 0, 0, 0, 9, 0, 2]).is_err());
     }
 
     #[test]

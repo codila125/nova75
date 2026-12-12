@@ -104,6 +104,12 @@ macro_rules! media {
             pub const fn usage(self) -> u8 {
                 match self { $(Self::$variant => $usage,)* }
             }
+
+            /// The media key with consumer usage code `usage`.
+            #[must_use]
+            pub const fn from_usage(usage: u8) -> Option<Self> {
+                match usage { $($usage => Some(Self::$variant),)* _ => None }
+            }
         }
     };
 }
@@ -160,6 +166,24 @@ impl Action {
             Self::Key { mods, hid } => [0x02, mods.bits(), hid.unwrap_or(0), 0],
             Self::Media(m) => [0x03, m.usage(), 0, 0],
             Self::Macro { index, loops } => [0x06, index, loops, 0],
+        }
+    }
+
+    /// Decode a 4-byte table slot; the inverse of [`slot`](Self::slot).
+    ///
+    /// # Errors
+    /// An unknown slot type, media usage or modifier bit.
+    pub fn from_slot(slot: [u8; 4]) -> Result<Self> {
+        let bad = || Error::invalid(format!("unknown remap slot {slot:02x?}"));
+        match slot {
+            [0, ..] => Ok(Self::Default),
+            [0x02, mods, hid, _] => Ok(Self::Key {
+                mods: Modifiers::from_bits(mods).ok_or_else(bad)?,
+                hid: (hid != 0).then_some(hid),
+            }),
+            [0x03, usage, ..] => Media::from_usage(usage).map(Self::Media).ok_or_else(bad),
+            [0x06, index, loops, _] => Ok(Self::Macro { index, loops }),
+            _ => Err(bad()),
         }
     }
 }
@@ -266,6 +290,28 @@ pub fn table(remaps: &BTreeMap<u8, Action>) -> Result<[u8; TABLE_LEN]> {
     Ok(buf)
 }
 
+/// Parse a remap table back into `{key_index: action}`, leaving out keys with their default action.
+///
+/// # Errors
+/// Fewer than 576 bytes, or a slot [`Action::from_slot`] can't decode.
+pub fn parse_table(data: &[u8]) -> Result<BTreeMap<u8, Action>> {
+    let data = data.get(..TABLE_LEN - 2).ok_or_else(|| Error::invalid("remap table is too short"))?;
+    let (slots, _) = data.as_chunks::<4>();
+    let mut remaps = BTreeMap::new();
+    for (index, slot) in (0..=u8::MAX).zip(slots) {
+        let action = Action::from_slot(*slot)?;
+        if action != Action::Default {
+            remaps.insert(index, action);
+        }
+    }
+    Ok(remaps)
+}
+
+/// The normal layer's remaps. The firmware has no read command for the Fn layer.
+pub(crate) fn read<T: Transport>(dev: &mut Device<T>) -> Result<BTreeMap<u8, Action>> {
+    parse_table(&dev.read(op::READ_REMAP, 9)?)
+}
+
 pub(crate) fn send<T: Transport>(
     dev: &mut Device<T>,
     layer: Layer,
@@ -324,5 +370,22 @@ mod tests {
         for spec in ["hyper+a", "nokey", "macro:100", "macro:1:0", "macro:x"] {
             assert!(spec.parse::<Action>().is_err(), "{spec}");
         }
+    }
+
+    #[test]
+    fn table_round_trips() {
+        let remaps: BTreeMap<u8, Action> =
+            [(3, "cmd+shift+4"), (30, "lctrl"), (60, "mute"), (120, "macro:2:5")]
+                .into_iter()
+                .map(|(i, s)| (i, s.parse().unwrap()))
+                .collect();
+        assert_eq!(parse_table(&table(&remaps).unwrap()).unwrap(), remaps);
+    }
+
+    #[test]
+    fn reset_table_reads_back_empty() {
+        assert!(parse_table(&table(&BTreeMap::new()).unwrap()).unwrap().is_empty());
+        assert!(Action::from_slot([0x09, 0, 0, 0]).is_err());
+        assert!(Action::from_slot([0x03, 0x01, 0, 0]).is_err());
     }
 }

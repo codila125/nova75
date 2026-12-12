@@ -6,9 +6,15 @@ pub type Packet = [u8; 64];
 /// The `AA 55` marker (`0x55AA` little-endian) that ends data packets and tables.
 pub(crate) const TRAILER: [u8; 2] = [0xAA, 0x55];
 
-/// Command opcodes (byte 1 of a `04 xx` command).
+/// Command opcodes (byte 1 of a `04 xx` command). Each `READ_*` returns what its odd-numbered
+/// write partner stored.
 pub(crate) mod op {
     pub(crate) const APPLY: u8 = 0x02;
+    pub(crate) const READ_INFO: u8 = 0x05;
+    pub(crate) const READ_REMAP: u8 = 0x10;
+    pub(crate) const READ_LIGHT: u8 = 0x12;
+    pub(crate) const READ_SETTINGS: u8 = 0x16;
+    pub(crate) const READ_PERKEY: u8 = 0x22;
     pub(crate) const REMAP: u8 = 0x11;
     pub(crate) const LIGHT: u8 = 0x13;
     pub(crate) const MACRO: u8 = 0x15;

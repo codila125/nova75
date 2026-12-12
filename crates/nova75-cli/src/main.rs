@@ -49,6 +49,7 @@ fn run(cli: Cli) -> anyhow::Result<()> {
             Ok(())
         }
         Command::State => state(),
+        Command::Read => read(),
         Command::Probe => probe(),
     }
 }
@@ -239,6 +240,26 @@ fn state() -> anyhow::Result<()> {
         eprintln!("{}", path.display());
     }
     println!("{}", serde_json::to_string_pretty(st.snapshot())?);
+    Ok(())
+}
+
+fn read() -> anyhow::Result<()> {
+    let mut kb = Nova75::open()?;
+    let remap: BTreeMap<String, String> = kb
+        .read_remap()?
+        .into_iter()
+        .map(|(index, action)| {
+            let key = layout::keys().iter().find(|k| k.key_index == index);
+            (key.map_or_else(|| format!("#{index}"), |k| k.name.clone()), action.to_string())
+        })
+        .collect();
+    let stored = serde_json::json!({
+        "device": kb.read_info()?.to_string(),
+        "settings": kb.read_settings()?,
+        "lighting": kb.read_lighting()?,
+        "remap": remap,
+    });
+    println!("{}", serde_json::to_string_pretty(&stored)?);
     Ok(())
 }
 

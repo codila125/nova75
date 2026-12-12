@@ -12,6 +12,7 @@
 //! | Screen clock | [`Nova75::sync_clock`] |
 //! | Screen image / GIF | [`Nova75::upload`] |
 //! | Live per-key frames | [`Nova75::live_frame`], [`anim`] |
+//! | Read back stored settings | [`Nova75::read_info`], [`Nova75::read_settings`], [`Nova75::read_lighting`], [`Nova75::read_key_colors`], [`Nova75::read_remap`] |
 //!
 //! ```no_run
 //! use nova75::{Effect, EffectConfig, Level, Nova75, Rgb};
@@ -28,7 +29,8 @@
 //!   `encode`), tested against bytes verified on a real keyboard.
 //! * [`Transport`] is the USB boundary; [`HidTransport`] is the real one (feature `hid`, on by
 //!   default). Supply your own to test or to add another backend.
-//! * The keyboard can't report its settings, so [`Nova75`] records what it applied in a [`State`].
+//! * [`Nova75`] records what it applied in a [`State`], and can read most settings back from the
+//!   keyboard (not macros or the Fn layer).
 //! * Nothing panics, prints or exits: errors are [`Error`] values.
 //!
 //! The wire protocol is documented in `docs/PROTOCOL.md`.
@@ -39,6 +41,7 @@ pub mod clock;
 mod color;
 mod device;
 mod error;
+mod info;
 pub mod layout;
 pub mod lcd;
 pub mod light;
@@ -55,6 +58,7 @@ pub use api::Nova75;
 pub use color::{Level, Rgb};
 pub use device::Device;
 pub use error::{Error, Result};
+pub use info::DeviceInfo;
 /// The date/time crate used in the public API ([`Nova75::sync_clock`], [`state`]).
 pub use jiff;
 pub use layout::{Key, KeyRef};

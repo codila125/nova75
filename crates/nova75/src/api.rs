@@ -8,18 +8,20 @@ use jiff::civil::DateTime;
 
 use crate::clock::{self, ClockReply};
 use crate::device::Device;
+use crate::info::{self, DeviceInfo};
 use crate::layout::{KeyRef, keys};
 use crate::lcd::{self, Frames, UploadReport};
 use crate::live::{self, Frame};
 use crate::remap::{self, Action, Layer};
 use crate::state::{Lighting, Screen, Stamped, State};
 use crate::transport::Transport;
-use crate::{EffectConfig, Level, Result, Rgb, Settings, Step, light, macros, perkey, settings};
+use crate::{EffectConfig, Error, Level, Result, Rgb, Settings, Step, light, macros, perkey, settings};
 
 /// The keyboard, with every feature as a method.
 ///
-/// Each method sends the complete command sequence, then records what it applied in
-/// [`state`](Self::state) (the keyboard can't report its own settings).
+/// Each `set_*` method sends the complete command sequence, then records what it applied in
+/// [`state`](Self::state). The `read_*` methods ask the keyboard what it has stored instead, which
+/// also catches changes made with its own Fn shortcuts. Macros and the Fn layer can only be written.
 ///
 /// ```no_run
 /// use nova75::{Action, Effect, EffectConfig, Layer, Nova75, Rgb};
@@ -41,8 +43,8 @@ impl Nova75<crate::HidTransport> {
     /// Open the keyboard over USB and load the default state file.
     ///
     /// # Errors
-    /// [`Error::NotConnected`](crate::Error::NotConnected) if it isn't plugged in by cable,
-    /// [`Error::Open`](crate::Error::Open) if another program has it open.
+    /// [`Error::NotConnected`] if it isn't plugged in by cable,
+    /// [`Error::Open`] if another program has it open.
     pub fn open() -> Result<Self> {
         Ok(Self::new(Device::open()?, State::load_default()))
     }
@@ -190,6 +192,55 @@ impl<T: Transport> Nova75<T> {
         let path = path.as_ref();
         let frames = Frames::open(path, fit)?;
         self.upload(&frames, 1, &path.display().to_string(), |_, _| {})
+    }
+
+    /// Read the keyboard's identity (vendor/product id and firmware version).
+    ///
+    /// # Errors
+    /// USB errors or a missing ACK.
+    pub fn read_info(&mut self) -> Result<DeviceInfo> {
+        info::read(&mut self.device)
+    }
+
+    /// Read the stored function settings.
+    ///
+    /// # Errors
+    /// USB errors, a missing ACK, or a packet that doesn't parse.
+    pub fn read_settings(&mut self) -> Result<Settings> {
+        settings::read(&mut self.device)
+    }
+
+    /// Read the stored lighting: a built-in effect, or per-key colours (which takes a second read).
+    ///
+    /// # Errors
+    /// USB errors, a missing ACK, or data that doesn't parse.
+    pub fn read_lighting(&mut self) -> Result<Lighting> {
+        let packet = light::read(&mut self.device)?;
+        match packet.first() {
+            Some(&light::USER_LIGHT) => {
+                let brightness = Level::try_from(packet[9])?;
+                Ok(Lighting::PerKey { brightness, colors: perkey::read(&mut self.device)? })
+            }
+            Some(_) => EffectConfig::from_packet(&packet).map(Lighting::Effect),
+            None => Err(Error::invalid("empty lighting packet")),
+        }
+    }
+
+    /// Read the stored per-key colour table, `{light_index: colour}`. It is kept even while a
+    /// built-in effect is showing.
+    ///
+    /// # Errors
+    /// USB errors or a missing ACK.
+    pub fn read_key_colors(&mut self) -> Result<BTreeMap<u8, Rgb>> {
+        perkey::read(&mut self.device)
+    }
+
+    /// Read the normal layer's remaps, `{key_index: action}`; keys doing their default are left out.
+    ///
+    /// # Errors
+    /// USB errors, a missing ACK, or a slot that doesn't decode.
+    pub fn read_remap(&mut self) -> Result<BTreeMap<u8, Action>> {
+        remap::read(&mut self.device)
     }
 
     /// Show one live-lighting frame (not saved to flash; nothing is recorded).

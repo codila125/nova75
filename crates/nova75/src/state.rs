@@ -1,4 +1,5 @@
-//! What was last applied to the keyboard, since it can't report its own state.
+//! What was last applied to the keyboard through this library, including what can't be read back
+//! (macros, the Fn layer, the screen).
 //!
 //! Stored as JSON at `$NOVA75_STATE`, or `~/.config/nova75/state.json` by default. Each section
 //! records when it was updated. The format is the same as the earlier Python version's.

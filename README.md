@@ -58,6 +58,7 @@ nova75 anim breathe -c ff3366 -s 0.5 -b 0.6
 
 nova75 keys                                     # key names, remap targets, effects, presets
 nova75 state                                    # what was last applied
+nova75 read                                     # what the keyboard has stored
 ```
 
 Every command that sends something has `--dry-run` (or `--preview` for images) to show the bytes
@@ -83,8 +84,9 @@ kb.sync_clock_now()?;
 
 - **Errors:** everything returns `nova75::Result`. Nothing panics, prints or exits.
   `Error::NotConnected` means the cable isn't plugged in.
-- **State:** the keyboard can't report its settings, so `Nova75` records what it applied in
-  `~/.config/nova75/state.json` (override with `NOVA75_STATE`).
+- **State:** `Nova75` records what it applied in `~/.config/nova75/state.json` (override with
+  `NOVA75_STATE`). The `read_*` methods ask the keyboard instead: identity, settings, lighting,
+  per-key colours and normal-layer remaps. Macros and the Fn layer can't be read.
 - **Testing and other backends:** `Transport` is the USB boundary. `HidTransport` is the real one
   (feature `hid`, on by default); implement the trait to use a fake or another backend.
 - **Bytes:** each module has pure builders (`EffectConfig::packet`, `remap::table`,

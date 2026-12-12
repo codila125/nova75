@@ -104,6 +104,45 @@ impl<T: Transport> Device<T> {
         self.delay
     }
 
+    /// Framed read: `04 18` → `04 <op>` with the packet count in byte 8 → one `GET_REPORT` per
+    /// packet → `04 02`.
+    ///
+    /// The transaction is always closed with `04 02`, even on error: a read left open makes the
+    /// keyboard refuse every later command.
+    pub(crate) fn read(&mut self, op: u8, packets: u8) -> Result<Vec<u8>> {
+        self.begin()?;
+        let data = self.read_packets(op, packets);
+        let closed = self.apply();
+        let data = data?;
+        closed?;
+        Ok(data)
+    }
+
+    /// The firmware only sometimes sends an ACK before the data (it depends on timing), so the
+    /// first reply counts as data unless it is exactly the ACK. No data packet can match it: none
+    /// of them starts with `04 <op> 00 01` followed by the command's zero bytes.
+    fn read_packets(&mut self, op: u8, packets: u8) -> Result<Vec<u8>> {
+        let request = command(op, 0, packets);
+        let mut ack = request;
+        ack[3] = 0x01;
+        let first = self.query(&request)?;
+        let total = usize::from(packets) * 64;
+        let mut data = Vec::with_capacity(total);
+        if first[..16] != ack[..16] {
+            if first[..2] == request[..2] {
+                let mut short = [0; 8];
+                short.copy_from_slice(&first[..8]);
+                return Err(Error::NoAck { command: [request[0], request[1]], reply: short });
+            }
+            data.extend_from_slice(&first);
+        }
+        while data.len() < total {
+            data.extend_from_slice(&self.transport.get_feature()?);
+            pause(self.delay);
+        }
+        Ok(data)
+    }
+
     pub(crate) fn begin(&mut self) -> Result<()> {
         self.command(&command(op::BEGIN, 0, 0)).map(drop)
     }

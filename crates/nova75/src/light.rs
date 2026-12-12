@@ -64,6 +64,12 @@ effects! {
 }
 
 impl Effect {
+    /// The effect with firmware id `id`.
+    #[must_use]
+    pub fn from_id(id: u8) -> Option<Self> {
+        Self::ALL.iter().copied().find(|e| e.id() == id)
+    }
+
     /// The firmware's effect id.
     #[must_use]
     pub const fn id(self) -> u8 {
@@ -177,15 +183,41 @@ impl EffectConfig {
         p[14..16].copy_from_slice(&TRAILER);
         p
     }
+
+    /// Parse an effect packet. For [`Effect::Off`] the other fields come back as stored (zeros).
+    ///
+    /// # Errors
+    /// Fewer than 12 bytes, an unknown effect id (including per-key mode `0x80`), or an
+    /// out-of-range level or direction.
+    pub fn from_packet(p: &[u8]) -> Result<Self> {
+        let p = p.get(..12).ok_or_else(|| Error::invalid("effect packet is too short"))?;
+        Ok(Self {
+            effect: Effect::from_id(p[0])
+                .ok_or_else(|| Error::invalid(format!("unknown effect id {:#04x}", p[0])))?,
+            color: Rgb::new(p[1], p[2], p[3]),
+            rainbow: p[8] != 0,
+            brightness: Level::try_from(p[9])?,
+            speed: Level::try_from(p[10])?,
+            direction: Direction::try_from(p[11])?,
+        })
+    }
 }
+
+/// Effect id that switches to per-key colours.
+pub(crate) const USER_LIGHT: u8 = 0x80;
 
 /// Data packet for per-key "user light" mode (effect `0x80`) at a brightness.
 pub(crate) fn user_light_packet(brightness: Level) -> Packet {
     let mut p = [0; 64];
-    p[0] = 0x80;
+    p[0] = USER_LIGHT;
     p[9] = brightness.get();
     p[14..16].copy_from_slice(&TRAILER);
     p
+}
+
+/// The stored effect packet.
+pub(crate) fn read<T: Transport>(dev: &mut Device<T>) -> Result<Vec<u8>> {
+    dev.read(op::READ_LIGHT, 1)
 }
 
 pub(crate) fn send<T: Transport>(dev: &mut Device<T>, data: &Packet) -> Result<()> {
@@ -236,5 +268,29 @@ mod tests {
             user_light_packet(Level::MAX),
             pad(&[0x80, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0xaa, 0x55])
         );
+    }
+
+    #[test]
+    fn every_effect_round_trips_through_its_packet() {
+        for &effect in Effect::ALL.iter().filter(|&&e| e != Effect::Off) {
+            let cfg = EffectConfig {
+                effect,
+                color: Rgb::new(1, 2, 3),
+                rainbow: false,
+                brightness: Level::try_from(2).unwrap(),
+                speed: Level::MAX,
+                direction: Direction::Reverse,
+            };
+            assert_eq!(EffectConfig::from_packet(&cfg.packet()).unwrap(), cfg);
+        }
+    }
+
+    #[test]
+    fn parses_packet_read_from_keyboard() {
+        let read = [0x0b, 0xff, 0xff, 0xff, 0, 0, 0, 0, 0x01, 0x05, 0x03, 0x00, 0, 0, 0xaa, 0x55];
+        let cfg = EffectConfig::from_packet(&read).unwrap();
+        assert_eq!(cfg.packet()[..16], read);
+        assert_eq!((cfg.effect, cfg.rainbow), (Effect::Rolling, true));
+        assert!(EffectConfig::from_packet(&user_light_packet(Level::MAX)).is_err());
     }
 }
