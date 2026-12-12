@@ -141,5 +141,5 @@ fn bad_input_sends_nothing() {
     let mut fake = Fake::new();
     let err = keyboard(&mut fake).remap(Layer::Normal, [("nokey", Action::Default)]).unwrap_err();
     assert!(matches!(err, Error::Invalid(_)));
-    assert!(fake.sent.is_empty());
+    assert_eq!(fake.sent, Vec::<Packet>::new());
 }
