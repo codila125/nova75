@@ -46,7 +46,7 @@ General shape: `04 18` → *init command* → *data packets* → `04 02` → (`0
 | `04 11`, `byte[8]=09` | Key remap, normal layer | 576 B (9 packets) | **NOVA75 ✓** |
 | `04 27`, `byte[8]=09` | Key remap, FN layer | 576 B (9 packets) | **NOVA75 ✓** |
 | `04 19` / `04 15` | Macros | below | **NOVA75 ✓** |
-| `04 17` + `00 01` | Function settings (sleep, key response, key blocking, Fn switch) | below | decoded from driver, untested |
+| `04 17` + `00 01` | Function settings (sleep, key response, key blocking, Fn switch) | below | **NOVA75 ✓** (accepted; typing normal) |
 | `00 80` | Sidelight brightness | | unverified |
 | `04 20` | Live custom-light preview | | unverified |
 | `04 F5` | Key colour readback (KB → host) | | unverified |
@@ -116,7 +116,7 @@ Mode IDs: 0 Off, 1 Static, 2 SingleOn, 3 SingleOff, 4 Glittering, 5 Falling (NOV
 13 Explode, 14 Launch, 15 Ripples, 16 Flowing, 17 Pulsating, 18 Tilt, 19 Shuttle.
 Verified on the NOVA75: mode 1 (Static, white) and mode 15 (Ripples, `00aaff`) displayed correctly,
 so the IDs match the F108 Pro's (the NOVA75 driver also lists the same 19 names in the same order).
-On the NOVA75, `brightness_max` and `speed_max` are 6 (F108 Pro docs say 0–5).
+The driver config says `brightness_max=6` / `speed_max=6`, but that's the number of levels: on the NOVA75, brightness 6 looks the same as 5, so the range is 0–5.
 
 ## Per-key RGB (NOVA75 ✓)
 
@@ -168,13 +168,15 @@ Limit: (macros + events) × 8 ≤ 2700.
 driver always does this (`DeviceDriver.exe` 0x42d909). Without it the NOVA75 presses the first key and
 never releases it, so the OS auto-repeats it. Verified: macro "hi" bound to End via `06 00 01 00`.
 
-## Function settings (decoded, untested)
+## Function settings (NOVA75 ✓)
 
 From `DeviceDriver.exe` 1.0.0.4 (sender at 0x4141a0): `04 18` → `04 17` (`byte[2]=01`, `byte[8]=01`, readback)
 → data (no readback) → `04 02`. Data: `[0-1] 00 01`, `[2]` block Alt+Tab, `[3]` block Alt+F4,
 `[4]` block Win key, `[5]` fn_switch, `[6]` sleep (0 never, 1 = 1 min, 2 = 5 min, 3 = 30 min),
 `[8]` key response level 1–5, `[62-63] AA 55`. The checkbox-to-byte mapping is inferred from the order
 the dialog creates its controls.
+Applied on the NOVA75 with sleep = 5 min, response = level 2, nothing blocked: the keyboard ACKed every step, and
+typing and Cmd shortcuts work normally afterwards. Whether sleep and blocking actually take effect hasn't been observed yet.
 
 ## Firmware
 

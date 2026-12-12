@@ -61,7 +61,7 @@ def main():
         description="Set per-key colours. Example: nova75-perkey --all 000030 w=ff0000 a=ff0000 s=ff0000 d=ff0000")
     ap.add_argument("assign", nargs="*", help="KEY=RRGGBB (see --list for names)")
     ap.add_argument("--all", type=parse_color, help="colour for every key not assigned explicitly")
-    ap.add_argument("-b", "--brightness", type=int, default=5, help="0-5 (default 5)")
+    ap.add_argument("-b", "--brightness", type=int, default=5, choices=range(6), metavar="0-5", help="default 5 (max)")
     ap.add_argument("--list", action="store_true", help="list key names")
     a = ap.parse_args()
 

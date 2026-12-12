@@ -9,6 +9,7 @@ Currently:
 - set per-key colours
 - remap keys (normal and Fn layers)
 - store macros and bind them to keys
+- set sleep time, key response (debounce) and key blocking
 
 ## Install
 
@@ -100,6 +101,9 @@ The protocol was reverse-engineered by [parsiya/f108-pro](https://github.com/par
 
 ## Roadmap
 
-Experimental: `nova75-settings` (sleep time, key response, key blocking), decoded from the driver but untested.
+```bash
+# function settings: all values are sent every time
+.venv/bin/nova75-settings --sleep 5m --response 2            # add --block-win / --block-alt-f4 / --block-alt-tab
+```
 
 Next: live lighting and screen from the Mac. These likely work on the NOVA75 too.

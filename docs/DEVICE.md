@@ -122,8 +122,6 @@ On-screen firmware strings include `LOADING`, `USB Cable!`, `Success!`, `Fail!!!
   `ioreg -r -c IOHIDInterface -a -l`.
 
 ## Open questions
-- Whether `brightness_max=6` / `speed_max=6` means levels 0–5 (as on the F108 Pro) or 0–6.
-- The light-mode IDs: the NOVA75's mode list matches the F108 Pro's 19 names, so the IDs are probably the same, but that hasn't been tested.
 - What interface 3's input report and interface 1's vendor report `0x05` carry.
 - The ISP entry sequence and whether SonixQMK supports the SN32F290.
 
