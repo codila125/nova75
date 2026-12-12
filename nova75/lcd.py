@@ -16,7 +16,7 @@ delay in centiseconds / 2, min 1, rest 0xFF), then RGB565 little-endian
 240x135 frames packed back to back, padded with 0xFF to a 4096 multiple.
 
 The firmware does not bounds-check uploads; oversized uploads overwrite the
-built-in menu graphics. Frames are capped at MAX_FRAMES for that reason.
+built-in menu graphics. Frames are capped at MAX_FRAMES (the vendor limit) for that reason.
 """
 import argparse
 import math
@@ -30,7 +30,7 @@ VID, PID = 0x0C45, 0x800A
 W, H = 240, 135
 PAGE = 4096
 HDR = 256
-MAX_FRAMES = 30  # F108 Pro's safe limit is 141; the NOVA75 flash layout is unverified.
+MAX_FRAMES = 107  # gif_maxframes from the official NOVA75 driver; firmware does not enforce it.
 DELAY = 0.035
 
 

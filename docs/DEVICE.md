@@ -22,12 +22,46 @@ The **AULA F108 Pro uses the exact same VID/PID and interface layout**, which is
 shared across a whole family of Sonix-based AULA boards, so the product string is the only reliable
 way to tell models apart.
 
-MCU: a Sonix SN32F2xx-family chip (inferred from the VID and the F108 Pro's vendor tool, which supports
-SN32F22x–SN32F29x). The exact part number is only visible on the PCB. Wireless (2.4 GHz / Bluetooth)
-runs on a separate radio module.
+## Hardware and firmware (from the official driver)
 
-Not yet observed: the 2.4 GHz dongle's IDs. The F108 Pro's dongle enumerates as `05AC:024F`
-(it spoofs an Apple keyboard); the NOVA75's is probably similar.
+Source: `AULA NOVA75 EN Driver-1.0.0.4.exe` from aulastar.com (Inno Setup; the vendor is Dongguan Suoai
+Electronic Technology, the same as the F108 Pro's software). The bundled firmware updater is named
+`SI-2886 三模RGB机械带1.14屏_V1.00_8000mAh_20250928_0x20F7默认英文.exe`.
+
+| Field | Value |
+|---|---|
+| MCU | **Sonix SN32F290** (named in the firmware updater's config and firmware file name) |
+| Flash | 256 KB (`0x00000`–`0x3FFFF`); stock image uses ~92 KB, ends with signature `55 55 AA AA` at `0x3FFFC` |
+| Board | `SI-2886`, tri-mode RGB with a 1.14" screen |
+| Battery | 8000 mAh |
+| Firmware | V1.00, built 2025-09-28, checksum `0x20F7`, English default. Reported as `bcdDevice = 0x0100` (the updater's `CurVersion=0x0100`) |
+| 2.4 GHz dongle | `05AC:024F` "2.4G Dongle", configured over interface 3 (spoofs an Apple keyboard ID, like the F108 Pro) |
+| Radio | separate module; firmware strings include `Pairing` and `Linking` |
+
+The F108 Pro's vendor tool lists SN32F22x–SN32F29x and SN8F parts; this one is specifically the SN32F290.
+
+### Firmware updater (Sonix "HFD ISP Tool")
+- Embedded zip holds `Settings\FWFiles\SN32F290.hex` (Intel HEX, start address `0xC1`, initial SP `0x20002B18`).
+- ISP/bootloader mode enumerates as **`0C45:7140`** or **`0C45:7141`** (`[SpecialPID]` entries, chip SN32F290, `CodeSecurity=0`).
+- `CheckDeviceCmd=AA42895AFF7162CC` and `CheckBootLoaderID=1` are probably the command that switches the
+  keyboard into ISP mode or identifies its bootloader. **Untested; don't send it casually.**
+- The stock firmware is a vendor binary and is **not** included in this repo. Keep a private copy before
+  any firmware experiments: it's the only way back.
+
+### Features enabled for this model (`rgb-keyboard.xml`)
+| | Wired | 2.4 GHz |
+|---|---|---|
+| Macros, lighting modes, per-key "user light" | yes | yes |
+| Custom/real-time light | yes | no |
+| Music rhythm lighting | yes | yes |
+| Screen upload | yes | **no** |
+| Sidelight control | no | no |
+
+Function settings: FN layer, sleep time, key response time. Lighting: `default_mode=11` (Rolling),
+`default_brightness=5`, `default_speed=3`, `brightness_max=6`, `speed_max=6`. Command delay is 35 ms.
+
+## Key layout
+80 keys, 75% layout, 6×15 grid. See [KEYMAP.md](KEYMAP.md). `light_index == key_index` for every key.
 
 ## Interfaces and endpoints
 
@@ -70,7 +104,14 @@ Mute (`0xE2`) or Play/Pause (`0xCD`), toggled with FN + knob press. Not yet conf
 | Resolution | 240 × 135 | Verified (an image at this size displayed correctly) |
 | Pixel format | RGB565, little-endian | Verified |
 | Image slot 1 | user image | Verified |
-| Max GIF frames | unknown | F108 Pro limit is 141; exceeding it overwrote menu graphics. This repo caps at 30 |
+| Max GIF frames | **107** | From the driver config (`gif_maxframes="107"`) and its UI string "The keyboard allows setting a maximum of 107 frames". The firmware doesn't enforce this; going over it overwrites flash past the image area |
+| Header length | 256 bytes | `gif_headlength="256"` |
+| GIF slots | 1 | `gif_count="1"` |
+| Frame delay | UI allows 30–500 ms per frame | |
+| Stock animation | 101 frames, 40 ms each, 240×135 | |
+| Over wireless | not supported | `screen="0"` in `menu_wireless` |
+
+On-screen firmware strings include `LOADING`, `USB Cable!`, `Success!`, `Fail!!!`, `Pairing` and `Linking`.
 
 ## Platform notes (macOS)
 - hidapi can open interfaces 2 and 3 without root, entitlements or detaching the kernel driver.
@@ -81,8 +122,13 @@ Mute (`0xE2`) or Play/Pause (`0xCD`), toggled with FN + knob press. Not yet conf
   `ioreg -r -c IOHIDInterface -a -l`.
 
 ## Open questions
-- `gif_maxframes`, the key/LED index layout and the lighting mode list for the NOVA75. These
-  live in the official driver's config files (`AULA NOVA75 EN Driver-1.0.0.4.exe` on aulastar.com,
-  an Inno Setup installer) and haven't been extracted yet.
-- Firmware version as reported by the vendor tool (the F108 Pro's config says `120`).
+- Whether `brightness_max=6` / `speed_max=6` means levels 0–5 (as on the F108 Pro) or 0–6.
+- The light-mode IDs: the NOVA75's mode list matches the F108 Pro's 19 names, so the IDs are probably the same, but that hasn't been tested.
 - What interface 3's input report and interface 1's vendor report `0x05` carry.
+- The ISP entry sequence and whether SonixQMK supports the SN32F290.
+
+## Reproducing the extraction
+```bash
+innoextract -d out "AULA NOVA75 EN Driver-1.0.0.4.exe"     # app/config.xml, app/layouts/rgb-keyboard.xml, app/language/*.lan (UTF-16)
+# firmware: find the 'PK\x03\x04' zip inside app/firmware/*.exe and unzip it -> Settings/FWFiles/SN32F290.hex, Settings/UISettings.ini (UTF-16)
+```

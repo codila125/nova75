@@ -24,7 +24,7 @@ Plug the keyboard in **by cable**, then:
 # check the resized result without touching the keyboard
 .venv/bin/nova75-lcd photo.png --preview out.png
 
-# GIFs work too (capped at 30 frames, see Safety)
+# GIFs work too (capped at 107 frames, see Safety)
 .venv/bin/nova75-lcd anim.gif
 ```
 
@@ -43,6 +43,7 @@ If the image doesn't appear, switch the screen to its custom image/GIF mode with
 ## Docs
 
 - [docs/DEVICE.md](docs/DEVICE.md): USB IDs, interfaces, endpoints, report layouts, screen specs, open questions
+- [docs/KEYMAP.md](docs/KEYMAP.md): all 80 keys with `key_index` / `light_index` / HID codes (also [`nova75/layout.json`](nova75/layout.json))
 - [docs/PROTOCOL.md](docs/PROTOCOL.md): command reference (LCD, clock, lighting, remap) with verification status
 - [docs/descriptors/](docs/descriptors/): raw and decoded HID report descriptors; regenerate with `tools/dump_descriptors.py`
 
@@ -57,7 +58,7 @@ Image buffer: 256-byte header (`byte0` = frame count, `byte1..N` = per-frame del
 
 ## Safety
 
-The firmware does not bounds-check uploads. On the F108 Pro, uploads over 141 frames overwrote the built-in menu graphics. The NOVA75's limit is unknown, so this tool caps GIFs at 30 frames. If the keyboard freezes, unplug and replug it.
+The firmware does not bounds-check uploads. On the F108 Pro, uploads over 141 frames overwrote the built-in menu graphics. The NOVA75's official driver caps uploads at 107 frames, and so does this tool. If the keyboard freezes, unplug and replug it.
 
 ## Credits
 

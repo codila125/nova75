@@ -73,7 +73,8 @@ pad       0xFF up to a multiple of 4096
 ```
 One frame is 16 pages. **Never** send pages as SET_REPORT control transfers: that crashes the
 firmware (recover by replugging). The firmware doesn't bounds-check the image size, and on the F108 Pro
-more than 141 frames overwrote the built-in menu graphics. The NOVA75's limit is unknown.
+more than 141 frames overwrote the built-in menu graphics. **The NOVA75's limit is 107 frames**
+(`gif_maxframes` in its driver config), i.e. at most 256 + 107 × 64,800 bytes = 1,693 pages.
 
 ## Clock sync (F108 ✓)
 
@@ -109,9 +110,12 @@ Sequence: `04 18` → `04 13` (`byte[8]=01`) → data (no readback) → `04 02` 
 14-15 AA 55
 ```
 
-F108 Pro mode IDs: 1 Static, 2 SingleOn, 3 SingleOff, 4 Glittering, 5 Falling, 6 Colourful, 7 Breath,
-8 Spectrum, 9 Outward, 10 Scrolling, 11 Rolling, 12 Rotating, 13 Explode, 14 Launch, 15 Ripples,
-16 Flowing, 17 Pulsating, 18 Tilt, 19 Shuttle. The NOVA75's list probably overlaps but hasn't been confirmed.
+Mode IDs: 0 Off, 1 Static, 2 SingleOn, 3 SingleOff, 4 Glittering, 5 Falling (NOVA75 driver calls it
+"Fluttering"), 6 Colourful, 7 Breath, 8 Spectrum, 9 Outward, 10 Scrolling, 11 Rolling, 12 Rotating,
+13 Explode, 14 Launch, 15 Ripples, 16 Flowing, 17 Pulsating, 18 Tilt, 19 Shuttle.
+The NOVA75 driver's language file has the same 19 names in the same order (strings 521–539, then 540
+"LED Off"), and its default is mode 11 (Rolling), as on the F108 Pro, so these IDs very likely carry over.
+On the NOVA75, `brightness_max` and `speed_max` are 6 (F108 Pro docs say 0–5).
 
 ## Key remap (F108 ✓)
 
@@ -124,12 +128,11 @@ at `0x23E`. Slot formats:
 | `01` | `01 p1 p2 00` | special: `01 01` Num Lock, `01 02` Caps Lock, `01 04` Scroll Lock, `03 01` Calculator, `03 FF` Lock PC |
 | `02` | `02 <mods> <hid usage> 00` | key with modifiers (standard HID modifier bitmask) |
 
-`key_index` values come from the vendor layout file and are **model-specific**. The F108 Pro's table
-(f108-pro `key-map.md`) **won't** match the NOVA75's 75% layout. Extracting the NOVA75's layout from
-its official driver is the main blocker for remapping and per-key RGB.
+`key_index` values are **model-specific**. The NOVA75's 80 keys are listed in [KEYMAP.md](KEYMAP.md)
+(extracted from its official driver). Per-key RGB uses `light_index`, which equals `key_index` on this board.
 
 ## Firmware
 
-The vendor app doesn't flash firmware itself. It launches a separate `FirmwareUpdateTool.exe` that
-hasn't been analysed. The device version it compares against is most likely `bcdDevice`
-(`0x0100` on this NOVA75).
+The vendor app doesn't flash firmware itself. It bundles Sonix's "HFD ISP Tool" for the SN32F290.
+It compares against `CurVersion=0x0100`, which matches `bcdDevice`. In ISP mode the device
+re-enumerates as `0C45:7140` / `0C45:7141`. See [DEVICE.md](DEVICE.md#firmware-updater-sonix-hfd-isp-tool).
