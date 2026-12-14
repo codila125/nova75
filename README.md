@@ -1,5 +1,7 @@
 # nova75
 
+[![CI](https://github.com/codila125/nova75/actions/workflows/ci.yml/badge.svg)](https://github.com/codila125/nova75/actions/workflows/ci.yml) [![CodeQL](https://github.com/codila125/nova75/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/codila125/nova75/actions/workflows/github-code-scanning/codeql) [![License: MIT](https://img.shields.io/github/license/codila125/nova75.svg)](LICENSE)
+
 Open-source control for the **AULA NOVA75** keyboard, without the vendor driver. Written in Rust;
 works on macOS and anything else hidapi supports.
 
